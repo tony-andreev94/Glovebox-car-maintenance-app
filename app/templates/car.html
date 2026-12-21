@@ -1,0 +1,131 @@
+{% extends "base.html" %}
+{% block title %}{{ car.name }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>{{ car.name }}</h1>
+    <p class="muted">
+      {{ [car.make, car.model] | select | join(' ') or 'Make and model not set' }}
+      {% if car.license_plate %}<span class="plate">{{ car.license_plate }}</span>{% endif %}
+    </p>
+  </div>
+</div>
+
+{% if created %}<div class="flash">Car added. Now fill in its odometer, maintenance, insurance and vignette.</div>{% endif %}
+{% if saved %}<div class="flash">Saved.</div>{% endif %}
+{% if errors %}<div class="flash flash-error">Please fix the highlighted fields.</div>{% endif %}
+
+<div class="status-row">
+  {% set ins = date_status(car.insurance_valid_until) %}
+  <div class="card stat">
+    <span class="stat-label">Insurance</span>
+    <strong>{{ car.insurance_valid_until | fdate }}</strong>
+    {% if ins %}<span class="pill {{ ins.status }}">{{ ins.text }}</span>{% endif %}
+  </div>
+  <div class="card stat">
+    <span class="stat-label">Vignette</span>
+    {% if car.has_vignette %}
+      {% set vig = date_status(car.vignette_valid_until) %}
+      <strong>{{ car.vignette_valid_until | fdate }}</strong>
+      {% if vig %}<span class="pill {{ vig.status }}">{{ vig.text }}</span>{% endif %}
+    {% else %}
+      <strong>None</strong>
+    {% endif %}
+  </div>
+  <div class="card stat">
+    <span class="stat-label">Next maintenance</span>
+    {% set mnt = date_status(next_maintenance) %}
+    <strong>{{ next_maintenance | fdate }}</strong>
+    {% if mnt %}<span class="pill {{ mnt.status }}">{{ mnt.text }}</span>{% endif %}
+  </div>
+</div>
+
+<form method="post" action="/cars/{{ car.id }}" class="card form">
+  <h2>Maintenance &amp; documents</h2>
+  <div class="grid-2">
+    <label>
+      <span>Odometer (km)</span>
+      <input name="odometer" type="number" min="0" step="1" inputmode="numeric"
+             value="{{ car.odometer if car.odometer is not none else '' }}" placeholder="e.g. 125000">
+      {% if errors.odometer %}<small class="error">{{ errors.odometer }}</small>{% endif %}
+    </label>
+    <label>
+      <span>Last maintenance</span>
+      <input name="last_maintenance" type="date" value="{{ car.last_maintenance or '' }}">
+      {% if errors.last_maintenance %}<small class="error">{{ errors.last_maintenance }}</small>{% endif %}
+      <small class="muted">Next one is due {{ interval_months }} months later (change in Settings).</small>
+    </label>
+    <label>
+      <span>Insurance valid until</span>
+      <input name="insurance_valid_until" type="date" value="{{ car.insurance_valid_until or '' }}">
+      {% if errors.insurance_valid_until %}<small class="error">{{ errors.insurance_valid_until }}</small>{% endif %}
+    </label>
+    <div class="field">
+      <span>Vignette</span>
+      <div class="segmented" role="radiogroup" aria-label="Vignette">
+        <label><input type="radio" name="has_vignette" value="yes" {% if car.has_vignette %}checked{% endif %}><span>Yes</span></label>
+        <label><input type="radio" name="has_vignette" value="no" {% if not car.has_vignette %}checked{% endif %}><span>No</span></label>
+      </div>
+    </div>
+    <label class="vignette-date {% if not car.has_vignette %}is-disabled{% endif %}">
+      <span>Vignette valid until</span>
+      <input name="vignette_valid_until" type="date" value="{{ car.vignette_valid_until or '' }}"
+             {% if not car.has_vignette %}disabled{% endif %}>
+      {% if errors.vignette_valid_until %}<small class="error">{{ errors.vignette_valid_until }}</small>{% endif %}
+    </label>
+  </div>
+
+  <details class="car-details" {% if errors.name %}open{% endif %}>
+    <summary>Edit car details</summary>
+    <label>
+      <span>Car name <em class="req">*</em></span>
+      <input name="name" value="{{ car.name or '' }}" required maxlength="100">
+      {% if errors.name %}<small class="error">{{ errors.name }}</small>{% endif %}
+    </label>
+    <div class="grid-3">
+      <label><span>Make</span><input name="make" value="{{ car.make or '' }}" maxlength="60"></label>
+      <label><span>Model</span><input name="model" value="{{ car.model or '' }}" maxlength="60"></label>
+      <label><span>License plate</span><input name="license_plate" value="{{ car.license_plate or '' }}" maxlength="20"></label>
+    </div>
+  </details>
+
+  <div class="actions">
+    <button type="submit" class="btn btn-primary">Save</button>
+  </div>
+</form>
+
+<section class="card reminders">
+  <h2>Calendar reminders</h2>
+  {% if ready and reminders %}
+    <p class="muted">Add these dates to your calendar so you get reminded before they come up.</p>
+    <div class="reminder-actions">
+      <a href="/cars/{{ car.id }}/reminders.ics" class="btn btn-primary" hx-boost="false" download>
+        Add to Apple / iOS Calendar (.ics)
+      </a>
+      <span class="muted small">One file with all {{ reminders | length }} reminders, with alerts 7 days and 1 day before.</span>
+    </div>
+    <ul class="reminder-list">
+      {% for item in reminders %}
+      <li>
+        <div>
+          <strong>{{ item.r.title }}</strong>
+          <span class="muted">{{ item.r.day | fdate }}</span>
+        </div>
+        <a href="{{ item.google }}" class="btn" target="_blank" rel="noopener" hx-boost="false">Add to Google Calendar</a>
+      </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p class="muted">
+      Fill in the last maintenance date, insurance date and vignette details, then save,
+      to add reminders to Google or Apple Calendar.
+    </p>
+    <button class="btn" disabled>Add reminders to calendar</button>
+  {% endif %}
+</section>
+
+<form method="post" action="/cars/{{ car.id }}/delete" class="danger-zone"
+      hx-confirm="Delete {{ car.name }}? This can't be undone.">
+  <button type="submit" class="btn btn-danger">Delete car</button>
+</form>
+{% endblock %}

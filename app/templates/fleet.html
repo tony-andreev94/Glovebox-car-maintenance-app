@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}My fleet{% endblock %}
+{% block content %}
+<h1>My fleet</h1>
+
+{% if not fleet %}
+<div class="card empty">
+  <p>You haven't added any cars yet.</p>
+  <a href="/cars/new" class="btn btn-primary">+ Add your first car</a>
+</div>
+{% else %}
+<div class="fleet-grid">
+  {% for car in fleet %}
+  <a href="/cars/{{ car.id }}" class="card car-card">
+    <div class="car-card-head">
+      <h2>{{ car.name }}</h2>
+      {% if car.license_plate %}<span class="plate">{{ car.license_plate }}</span>{% endif %}
+    </div>
+    <p class="muted">{{ [car.make, car.model] | select | join(' ') or 'Make and model not set' }}</p>
+    <dl class="mini">
+      {% set ins = date_status(car.insurance_valid_until) %}
+      <dt>Insurance</dt>
+      <dd>{% if ins %}<span class="pill {{ ins.status }}">{{ ins.text }}</span>{% else %}<span class="muted">not set</span>{% endif %}</dd>
+
+      <dt>Vignette</dt>
+      <dd>
+        {% if car.has_vignette %}
+          {% set vig = date_status(car.vignette_valid_until) %}
+          {% if vig %}<span class="pill {{ vig.status }}">{{ vig.text }}</span>{% else %}<span class="muted">no date</span>{% endif %}
+        {% else %}<span class="muted">none</span>{% endif %}
+      </dd>
+
+      {% set mnt = date_status(car.next_maintenance) %}
+      <dt>Maintenance</dt>
+      <dd>{% if mnt %}<span class="pill {{ mnt.status }}">due {{ mnt.text }}</span>{% else %}<span class="muted">not set</span>{% endif %}</dd>
+
+      <dt>Odometer</dt>
+      <dd>{{ '{:,}'.format(car.odometer).replace(',', ' ') ~ ' km' if car.odometer is not none else '—' }}</dd>
+    </dl>
+  </a>
+  {% endfor %}
+</div>
+{% endif %}
+{% endblock %}

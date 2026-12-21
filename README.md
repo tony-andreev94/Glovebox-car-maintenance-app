@@ -1,0 +1,102 @@
+# Car Maintenance
+
+A small self-hosted web app for keeping track of your cars: odometer, last maintenance,
+insurance and vignette expiry, with one-click reminders for Google Calendar and Apple/iOS Calendar.
+
+Built with **Python (FastAPI)**, **SQLite**, server-rendered **Jinja** templates and **HTMX**.
+It runs as a single Docker container and keeps all data in one SQLite file in `/data`.
+
+## Features
+
+- **Add car**: name (required), make, model, license plate (optional).
+- **My fleet**: overview of every car with colour-coded status (green = OK, amber = within 30 days, red = expired).
+  Each car also has its own page in the sidebar.
+- **Per car**: odometer (km), last maintenance date, insurance valid until, vignette yes/no and its
+  expiry date (greyed out when there is no vignette).
+- **Calendar reminders**: once maintenance, insurance and vignette details are filled in, the car page offers
+  - an **"Add to Google Calendar"** link for each date (insurance, vignette, next maintenance), and
+  - an **.ics file** for Apple/iOS Calendar (also works with Outlook) with all dates and alerts 7 days and 1 day before.
+  The next maintenance date is the last maintenance date plus the interval from Settings (12 months by default).
+- **Settings**: light/dark theme, maintenance interval, and **Export to CSV**.
+- **Installable (PWA)**: on your phone, use "Add to Home Screen" to get an app icon.
+
+## Run locally (Windows, macOS or Linux)
+
+You need Python 3.11 or newer.
+
+```powershell
+cd C:\Users\tonya\Documents\car-maintenance
+python -m venv .venv
+.venv\Scripts\activate          # macOS/Linux: source .venv/bin/activate
+pip install -r requirements.txt
+uvicorn app.main:app --reload
+```
+
+Open <http://localhost:8000>. Data is stored in `data\car-maintenance.db` inside the project folder
+(set the `DATA_DIR` environment variable to put it somewhere else).
+
+### Run the tests
+
+```powershell
+pip install -r requirements-dev.txt
+pytest
+```
+
+## Run with Docker
+
+```bash
+docker compose up -d --build
+```
+
+Open <http://localhost:8000>. The database lives in `./data` on the host.
+
+Or without Compose:
+
+```bash
+docker build -t car-maintenance .
+docker run -d --name car-maintenance -p 8000:8000 -v "$(pwd)/data:/data" car-maintenance
+```
+
+## unRAID
+
+Once the code is on GitHub, the included workflow (`.github/workflows/docker-publish.yml`) builds the image
+and publishes it to `ghcr.io/tony-andreev94/car-maintenance:latest` on every push to `main`.
+
+In unRAID: **Docker → Add Container** and set
+
+| Field | Value |
+|---|---|
+| Repository | `ghcr.io/tony-andreev94/car-maintenance:latest` |
+| Network type | `bridge` |
+| Port | container `8000` → host e.g. `8000` |
+| Path | container `/data` → host `/mnt/user/appdata/car-maintenance` |
+| Variable (optional) | `TZ` = `Europe/Sofia` |
+
+If the GitHub package is private, either make it public in the package settings on GitHub, or log in to
+GHCR on the unRAID server with a personal access token that has `read:packages`.
+
+**Backups:** copy `car-maintenance.db` from the appdata folder (or use the CSV export).
+
+## Configuration
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `DATA_DIR` | `./data` (Docker: `/data`) | Where the SQLite database is stored |
+| `PORT` | `8000` (Docker only) | Port the server listens on inside the container |
+
+## Project layout
+
+```
+app/
+  main.py          routes and pages
+  db.py            SQLite storage
+  reminders.py     Google Calendar links and .ics generation
+  templates/       Jinja HTML templates
+  static/          CSS, JS, HTMX, icons, PWA manifest and service worker
+tests/             pytest tests
+Dockerfile
+docker-compose.yml
+```
+
+There is no login: run it on your home network (or behind your reverse proxy with authentication)
+rather than exposing it directly to the internet.
