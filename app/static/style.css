@@ -176,7 +176,15 @@ input:disabled { opacity: .45; cursor: not-allowed; background: var(--surface-2)
 .empty { text-align: center; padding: 2.5rem; }
 
 /* car page */
-.page-head { display: flex; justify-content: space-between; align-items: flex-start; }
+.page-head { display: flex; align-items: center; gap: 1.25rem; margin-bottom: 1rem; }
+.car-photo { width: 120px; height: 120px; object-fit: cover; border-radius: var(--radius); border: 1px solid var(--border); flex-shrink: 0; }
+.car-photo-empty { display: grid; place-items: center; background: var(--surface-2); }
+.car-photo-empty img { width: 48px; height: 48px; opacity: .5; }
+.photo-form { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; }
+.photo-remove { margin-top: .75rem; }
+input[type="file"] { font: inherit; color: var(--text); }
+.car-card { overflow: hidden; }
+.car-card-photo { display: block; width: calc(100% + 2.5rem); margin: -1.25rem -1.25rem 1rem; aspect-ratio: 16 / 9; object-fit: cover; }
 .status-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin-bottom: 1rem; }
 .status-row .card { margin: 0; }
 @media (max-width: 720px) { .status-row { grid-template-columns: 1fr; } }
@@ -190,3 +198,5 @@ input:disabled { opacity: .45; cursor: not-allowed; background: var(--surface-2)
 }
 .reminder-list li div { display: flex; flex-direction: column; }
 .danger-zone { margin-top: 1.5rem; }
+@media (max-width: 720px) { .car-photo { width: 80px; height: 80px; } }
+.page-head p { margin: 0; }

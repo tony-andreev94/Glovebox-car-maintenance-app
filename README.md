@@ -11,8 +11,9 @@ It runs as a single Docker container and keeps all data in one SQLite file in `/
 - **Add car**: name (required), make, model, license plate (optional).
 - **My fleet**: overview of every car with colour-coded status (green = OK, amber = within 30 days, red = expired).
   Each car also has its own page in the sidebar.
-- **Per car**: odometer (km), last maintenance date, insurance valid until, vignette yes/no and its
-  expiry date (greyed out when there is no vignette).
+- **Per car**: a photo, odometer (km), last maintenance date, insurance valid until, vignette yes/no and its
+  expiry date (greyed out when there is no vignette). Dates are shown and entered as DD-MM-YYYY.
+  Photos are resized to at most 1600 px and stored in `/data/photos`.
 - **Calendar reminders**: once maintenance, insurance and vignette details are filled in, the car page offers
   - an **"Add to Google Calendar"** link for each date (insurance, vignette, next maintenance), and
   - an **.ics file** for Apple/iOS Calendar (also works with Outlook) with all dates and alerts 7 days and 1 day before.
@@ -75,7 +76,7 @@ In unRAID: **Docker → Add Container** and set
 If the GitHub package is private, either make it public in the package settings on GitHub, or log in to
 GHCR on the unRAID server with a personal access token that has `read:packages`.
 
-**Backups:** copy `car-maintenance.db` from the appdata folder (or use the CSV export).
+**Backups:** copy the appdata folder (`car-maintenance.db` plus the `photos` folder), or use the CSV export.
 
 ## Configuration
 

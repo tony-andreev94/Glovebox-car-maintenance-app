@@ -4,7 +4,7 @@
 <h1>Add car</h1>
 <p class="muted">Add a car to track. You can fill in odometer, maintenance, insurance and vignette on the next page.</p>
 
-<form method="post" action="/cars" class="card form">
+<form method="post" action="/cars" class="card form" enctype="multipart/form-data">
   <label>
     <span>Car name <em class="req">*</em></span>
     <input name="name" value="{{ form.name or '' }}" required maxlength="100" placeholder="e.g. Family car" autofocus>
@@ -23,6 +23,10 @@
   <label>
     <span>License plate <span class="muted">(optional)</span></span>
     <input name="license_plate" value="{{ form.license_plate or '' }}" maxlength="20" placeholder="e.g. CA 1234 AB">
+  </label>
+  <label>
+    <span>Photo <span class="muted">(optional)</span></span>
+    <input name="photo" type="file" accept="image/*">
   </label>
   <div class="actions">
     <button type="submit" class="btn btn-primary">Add car</button>

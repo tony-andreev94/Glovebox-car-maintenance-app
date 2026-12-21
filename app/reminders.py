@@ -17,13 +17,28 @@ class Reminder:
     description: str
 
 
+DISPLAY_FORMAT = "%d-%m-%Y"
+
+
 def parse_date(value: str | None) -> date | None:
+    """Accept ISO (YYYY-MM-DD, how dates are stored) or DD-MM-YYYY (how they are shown)."""
     if not value:
         return None
+    value = value.strip()
     try:
         return date.fromisoformat(value)
     except ValueError:
-        return None
+        pass
+    for fmt in (DISPLAY_FORMAT, "%d.%m.%Y", "%d/%m/%Y"):
+        try:
+            return datetime.strptime(value, fmt).date()
+        except ValueError:
+            continue
+    return None
+
+
+def show_date(d: date) -> str:
+    return d.strftime(DISPLAY_FORMAT)
 
 
 def add_months(d: date, months: int) -> date:
@@ -65,7 +80,7 @@ def build_reminders(car: dict, interval_months: int) -> list[Reminder]:
             "insurance",
             f"Insurance expires: {label}",
             insurance,
-            f"The insurance for {label} is valid until {insurance.isoformat()}. Renew it before then.",
+            f"The insurance for {label} is valid until {show_date(insurance)}. Renew it before then.",
         ))
 
     vignette = parse_date(car.get("vignette_valid_until")) if car.get("has_vignette") else None
@@ -74,7 +89,7 @@ def build_reminders(car: dict, interval_months: int) -> list[Reminder]:
             "vignette",
             f"Vignette expires: {label}",
             vignette,
-            f"The vignette for {label} is valid until {vignette.isoformat()}. Buy a new one before then.",
+            f"The vignette for {label} is valid until {show_date(vignette)}. Buy a new one before then.",
         ))
 
     maintenance = next_maintenance(car, interval_months)
@@ -84,7 +99,7 @@ def build_reminders(car: dict, interval_months: int) -> list[Reminder]:
             "maintenance",
             f"Maintenance due: {label}",
             maintenance,
-            f"Last maintenance for {label} was on {car['last_maintenance']}.{odo}",
+            f"Last maintenance for {label} was on {show_date(parse_date(car['last_maintenance']))}.{odo}",
         ))
 
     return reminders

@@ -12,6 +12,7 @@
 <div class="fleet-grid">
   {% for car in fleet %}
   <a href="/cars/{{ car.id }}" class="card car-card">
+    {% if car.photo %}<img src="/photos/{{ car.photo }}" alt="" class="car-card-photo" loading="lazy">{% endif %}
     <div class="car-card-head">
       <h2>{{ car.name }}</h2>
       {% if car.license_plate %}<span class="plate">{{ car.license_plate }}</span>{% endif %}

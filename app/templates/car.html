@@ -2,6 +2,11 @@
 {% block title %}{{ car.name }}{% endblock %}
 {% block content %}
 <div class="page-head">
+  {% if car.photo %}
+  <img src="/photos/{{ car.photo }}" alt="Photo of {{ car.name }}" class="car-photo">
+  {% else %}
+  <div class="car-photo car-photo-empty" aria-hidden="true"><img src="/static/icon.svg" alt=""></div>
+  {% endif %}
   <div>
     <h1>{{ car.name }}</h1>
     <p class="muted">
@@ -51,13 +56,13 @@
     </label>
     <label>
       <span>Last maintenance</span>
-      <input name="last_maintenance" type="date" value="{{ car.last_maintenance or '' }}">
+      <input name="last_maintenance" type="text" class="datepicker" autocomplete="off" placeholder="DD-MM-YYYY" value="{{ car.last_maintenance | dval }}">
       {% if errors.last_maintenance %}<small class="error">{{ errors.last_maintenance }}</small>{% endif %}
       <small class="muted">Next one is due {{ interval_months }} months later (change in Settings).</small>
     </label>
     <label>
       <span>Insurance valid until</span>
-      <input name="insurance_valid_until" type="date" value="{{ car.insurance_valid_until or '' }}">
+      <input name="insurance_valid_until" type="text" class="datepicker" autocomplete="off" placeholder="DD-MM-YYYY" value="{{ car.insurance_valid_until | dval }}">
       {% if errors.insurance_valid_until %}<small class="error">{{ errors.insurance_valid_until }}</small>{% endif %}
     </label>
     <div class="field">
@@ -69,7 +74,7 @@
     </div>
     <label class="vignette-date {% if not car.has_vignette %}is-disabled{% endif %}">
       <span>Vignette valid until</span>
-      <input name="vignette_valid_until" type="date" value="{{ car.vignette_valid_until or '' }}"
+      <input name="vignette_valid_until" type="text" class="datepicker" autocomplete="off" placeholder="DD-MM-YYYY" value="{{ car.vignette_valid_until | dval }}"
              {% if not car.has_vignette %}disabled{% endif %}>
       {% if errors.vignette_valid_until %}<small class="error">{{ errors.vignette_valid_until }}</small>{% endif %}
     </label>
@@ -93,6 +98,20 @@
     <button type="submit" class="btn btn-primary">Save</button>
   </div>
 </form>
+
+<section class="card photo-card">
+  <h2>Photo</h2>
+  <form method="post" action="/cars/{{ car.id }}/photo" enctype="multipart/form-data" class="photo-form">
+    <input name="photo" type="file" accept="image/*" required>
+    <button type="submit" class="btn btn-primary">{{ 'Replace photo' if car.photo else 'Upload photo' }}</button>
+  </form>
+  {% if errors.photo %}<small class="error">{{ errors.photo }}</small>{% endif %}
+  {% if car.photo %}
+  <form method="post" action="/cars/{{ car.id }}/photo/delete" class="photo-remove">
+    <button type="submit" class="btn btn-danger">Remove photo</button>
+  </form>
+  {% endif %}
+</section>
 
 <section class="card reminders">
   <h2>Calendar reminders</h2>

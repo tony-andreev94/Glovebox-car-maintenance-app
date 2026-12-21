@@ -7,6 +7,7 @@ from pathlib import Path
 
 DATA_DIR = Path(os.environ.get("DATA_DIR", Path(__file__).resolve().parent.parent / "data"))
 DB_PATH = DATA_DIR / "car-maintenance.db"
+PHOTOS_DIR = DATA_DIR / "photos"
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS cars (
@@ -20,6 +21,7 @@ CREATE TABLE IF NOT EXISTS cars (
     insurance_valid_until  TEXT,
     has_vignette           INTEGER NOT NULL DEFAULT 0,
     vignette_valid_until   TEXT,
+    photo                  TEXT,
     created_at             TEXT    NOT NULL DEFAULT (datetime('now'))
 );
 
@@ -45,14 +47,20 @@ CAR_COLUMNS = [
     "insurance_valid_until",
     "has_vignette",
     "vignette_valid_until",
+    "photo",
     "created_at",
 ]
 
 
 def init_db() -> None:
     DATA_DIR.mkdir(parents=True, exist_ok=True)
+    PHOTOS_DIR.mkdir(parents=True, exist_ok=True)
     with connect() as conn:
         conn.executescript(SCHEMA)
+        # Add columns introduced after the first release to existing databases.
+        existing = {row["name"] for row in conn.execute("PRAGMA table_info(cars)")}
+        if "photo" not in existing:
+            conn.execute("ALTER TABLE cars ADD COLUMN photo TEXT")
         for key, value in DEFAULT_SETTINGS.items():
             conn.execute("INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)", (key, value))
 

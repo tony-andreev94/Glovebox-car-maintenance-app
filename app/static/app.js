@@ -1,3 +1,22 @@
+// Date pickers: always DD-MM-YYYY, weeks start on Monday. Typing a date works too.
+function initDatePickers(root) {
+  if (!window.flatpickr) return;
+  root.querySelectorAll("input.datepicker").forEach((input) => {
+    if (input._flatpickr) return;
+    flatpickr(input, {
+      dateFormat: "d-m-Y",
+      allowInput: true,
+      disableMobile: true,
+      locale: { firstDayOfWeek: 1 },
+    });
+  });
+}
+document.addEventListener("DOMContentLoaded", () => {
+  initDatePickers(document);
+  // Re-run after htmx swaps in a new page.
+  if (window.htmx) htmx.onLoad((el) => initDatePickers(el));
+});
+
 // Small bits of client-side behaviour. Uses event delegation so it keeps
 // working after htmx swaps in new page content.
 

@@ -69,7 +69,7 @@ def test_no_vignette_clears_date(client):
         "has_vignette": "no", "vignette_valid_until": "2027-06-30",
     })
     page = client.get(f"/cars/{car_id}").text
-    assert 'name="vignette_valid_until" type="date" value=""' in page
+    assert 'name="vignette_valid_until" type="text" class="datepicker" autocomplete="off" placeholder="DD-MM-YYYY" value=""' in page
     assert client.get(f"/cars/{car_id}/reminders.ics").text.count("BEGIN:VEVENT") == 2
 
 
@@ -102,3 +102,81 @@ def test_add_months_end_of_month():
     from app.reminders import add_months
     assert add_months(date(2026, 1, 31), 1) == date(2026, 2, 28)
     assert add_months(date(2024, 2, 29), 12) == date(2025, 2, 28)
+
+
+def test_dates_accept_and_show_dd_mm_yyyy(client):
+    car_id = add_car(client)
+    client.post(f"/cars/{car_id}", data={
+        "name": "Family car", "last_maintenance": "15-03-2026", "insurance_valid_until": "2027-01-31",
+        "has_vignette": "no",
+    })
+    page = client.get(f"/cars/{car_id}").text
+    assert 'value="15-03-2026"' in page
+    assert 'value="31-01-2027"' in page
+    assert "15-03-2027" in page  # next maintenance shown as DD-MM-YYYY
+    # Stored as ISO, so the CSV and calendar files stay sortable/standard.
+    rows = list(csv.DictReader(io.StringIO(client.get("/export.csv").text.lstrip("\ufeff"))))
+    assert rows[0]["last_maintenance"] == "2026-03-15"
+
+    r = client.post(f"/cars/{car_id}", data={"name": "Family car", "last_maintenance": "31-02-2026"})
+    assert r.status_code == 422 and "DD-MM-YYYY" in r.text
+
+
+def make_image(fmt="PNG", size=(3000, 2000)):
+    from PIL import Image
+    buf = io.BytesIO()
+    Image.new("RGB", size, (200, 30, 30)).save(buf, fmt)
+    return buf.getvalue()
+
+
+def test_photo_upload_replace_and_remove(client, tmp_path):
+    car_id = add_car(client)
+    r = client.post(f"/cars/{car_id}/photo", files={"photo": ("car.png", make_image(), "image/png")},
+                    follow_redirects=False)
+    assert r.status_code == 303
+    page = client.get(f"/cars/{car_id}").text
+    import re
+    first = re.search(r'/photos/(car-\d+-[0-9a-f]{8}\.jpg)', page).group(1)
+    img = client.get(f"/photos/{first}")
+    assert img.status_code == 200 and img.headers["content-type"] == "image/jpeg"
+    from PIL import Image
+    assert max(Image.open(io.BytesIO(img.content)).size) == 1600  # resized
+
+    client.post(f"/cars/{car_id}/photo", files={"photo": ("car.jpg", make_image("JPEG"), "image/jpeg")})
+    second = re.search(r'/photos/(car-\d+-[0-9a-f]{8}\.jpg)', client.get(f"/cars/{car_id}").text).group(1)
+    assert second != first
+    assert client.get(f"/photos/{first}").status_code == 404  # old file cleaned up
+
+    client.post(f"/cars/{car_id}/photo/delete")
+    assert "/photos/" not in client.get(f"/cars/{car_id}").text
+    assert client.get(f"/photos/{second}").status_code == 404
+
+
+def test_photo_rejects_non_images_and_bad_names(client):
+    car_id = add_car(client)
+    r = client.post(f"/cars/{car_id}/photo", files={"photo": ("x.txt", b"hello", "text/plain")})
+    assert r.status_code == 422 and "supported image" in r.text
+    assert client.get("/photos/..%2Fcar-maintenance.db").status_code == 404
+
+
+def test_add_car_with_photo(client):
+    r = client.post("/cars", data={"name": "Van"}, files={"photo": ("v.png", make_image(size=(400, 300)), "image/png")},
+                    follow_redirects=False)
+    assert r.status_code == 303
+    assert "/photos/car-" in client.get("/fleet").text
+
+
+def test_old_database_gets_photo_column(tmp_path, monkeypatch):
+    import sqlite3
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
+    conn = sqlite3.connect(tmp_path / "car-maintenance.db")
+    conn.execute("CREATE TABLE cars (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, make TEXT, model TEXT, "
+                 "license_plate TEXT, odometer INTEGER, last_maintenance TEXT, insurance_valid_until TEXT, "
+                 "has_vignette INTEGER NOT NULL DEFAULT 0, vignette_valid_until TEXT, "
+                 "created_at TEXT NOT NULL DEFAULT (datetime('now')))")
+    conn.execute("INSERT INTO cars (name) VALUES ('Old car')")
+    conn.commit(); conn.close()
+    from app import db
+    importlib.reload(db)
+    db.init_db()
+    assert db.get_car(1)["photo"] is None

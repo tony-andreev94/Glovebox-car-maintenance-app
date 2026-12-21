@@ -4,12 +4,13 @@ from contextlib import asynccontextmanager
 from datetime import date
 from pathlib import Path
 
-from fastapi import FastAPI, Form, HTTPException, Request
+from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, PlainTextResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 from . import db
+from .photos import PhotoError, delete_photo, photo_path, save_photo
 from .reminders import (
     build_ics,
     build_reminders,
@@ -17,6 +18,7 @@ from .reminders import (
     next_maintenance,
     parse_date,
     reminders_ready,
+    show_date,
 )
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -40,7 +42,7 @@ SOON_DAYS = 30
 
 def format_date(value: str | date | None) -> str:
     d = parse_date(value) if isinstance(value, str) or value is None else value
-    return d.strftime("%d %b %Y") if d else "—"
+    return show_date(d) if d else "—"
 
 
 def date_status(value: str | date | None) -> dict | None:
@@ -57,7 +59,14 @@ def date_status(value: str | date | None) -> dict | None:
     return {"days": days, "status": status, "text": f"in {days} day{'s' if days != 1 else ''}"}
 
 
+def date_value(value: str | None) -> str:
+    """Value for a date input: DD-MM-YYYY if it parses, otherwise what the user typed."""
+    d = parse_date(value)
+    return show_date(d) if d else (value or "")
+
+
 templates.env.filters["fdate"] = format_date
+templates.env.filters["dval"] = date_value
 templates.env.globals["date_status"] = date_status
 
 
@@ -119,13 +128,31 @@ def create_car(
     make: str = Form(""),
     model: str = Form(""),
     license_plate: str = Form(""),
+    photo: UploadFile | None = File(None),
 ):
     form = {"name": name, "make": make, "model": model, "license_plate": license_plate}
     if not clean(name):
         return render(request, "add_car.html", active="add", form=form,
                       errors={"name": "Car name is required."}, status_code=422)
+    data = read_upload(photo)
     car_id = db.create_car(clean(name), clean(make), clean(model), clean(license_plate))
+    if data:
+        try:
+            db.update_car(car_id, photo=save_photo(car_id, data))
+        except PhotoError as exc:
+            return car_page(request, db.get_car(car_id), errors={"photo": str(exc)}, created=True,
+                            status_code=422)
     return RedirectResponse(f"/cars/{car_id}?created=1", status_code=303)
+
+
+def read_upload(upload: UploadFile | None) -> bytes:
+    """Read an optional uploaded file (sync endpoints run in a worker thread)."""
+    if upload is None or not upload.filename:
+        return b""
+    return upload.file.read(MAX_READ)
+
+
+MAX_READ = 25 * 1024 * 1024 + 1
 
 
 def car_page(request: Request, car: dict, errors: dict | None = None, saved: bool = False,
@@ -199,9 +226,12 @@ def update_car(
         ("vignette_valid_until", vignette_valid_until if vignette else ""),
     ):
         value = clean(raw)
-        if value and not parse_date(value):
-            errors[key] = "Enter a valid date."
-        fields[key] = value
+        parsed = parse_date(value)
+        if value and not parsed:
+            errors[key] = "Enter a valid date (DD-MM-YYYY)."
+            fields[key] = value
+        else:
+            fields[key] = parsed.isoformat() if parsed else None
 
     if errors:
         # Show what the user typed, alongside the errors.
@@ -212,10 +242,42 @@ def update_car(
     return RedirectResponse(f"/cars/{car_id}?saved=1", status_code=303)
 
 
+@app.post("/cars/{car_id}/photo")
+def upload_photo(request: Request, car_id: int, photo: UploadFile | None = File(None)):
+    car = get_car_or_404(car_id)
+    try:
+        name = save_photo(car_id, read_upload(photo))
+    except PhotoError as exc:
+        return car_page(request, car, errors={"photo": str(exc)}, status_code=422)
+    old = car.get("photo")
+    db.update_car(car_id, photo=name)
+    delete_photo(old)
+    return RedirectResponse(f"/cars/{car_id}?saved=1", status_code=303)
+
+
+@app.post("/cars/{car_id}/photo/delete")
+def remove_photo(car_id: int):
+    car = get_car_or_404(car_id)
+    db.update_car(car_id, photo=None)
+    delete_photo(car.get("photo"))
+    return RedirectResponse(f"/cars/{car_id}?saved=1", status_code=303)
+
+
+@app.get("/photos/{name}")
+def get_photo(name: str):
+    path = photo_path(name)
+    if not path:
+        raise HTTPException(status_code=404)
+    # File names change on every upload, so they can be cached forever.
+    return FileResponse(path, media_type="image/jpeg",
+                        headers={"Cache-Control": "public, max-age=31536000, immutable"})
+
+
 @app.post("/cars/{car_id}/delete")
 def delete_car(car_id: int):
-    get_car_or_404(car_id)
+    car = get_car_or_404(car_id)
     db.delete_car(car_id)
+    delete_photo(car.get("photo"))
     return RedirectResponse("/fleet", status_code=303)
 
 
