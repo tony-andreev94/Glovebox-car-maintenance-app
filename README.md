@@ -18,7 +18,11 @@ It runs as a single Docker container and keeps all data in one SQLite file in `/
   - an **"Add to Google Calendar"** link for each date (insurance, vignette, next maintenance), and
   - an **.ics file** for Apple/iOS Calendar (also works with Outlook) with all dates and alerts 7 days and 1 day before.
   The next maintenance date is the last maintenance date plus the interval from Settings (12 months by default).
-- **Settings**: light/dark theme, maintenance interval, and **Export to CSV**.
+- **Service/repair log ("Обслужване/Ремонт")**: a subpage under each car to record services and repairs
+  (date, odometer, what was done, cost in €, workshop) with a running total. Adding a service moves the car's
+  "last maintenance" date forward and updates the odometer if the reading is higher.
+- **Settings**: light/dark theme, maintenance interval, and **Export to CSV** (cars, and the service/repair history).
+- **Language**: the interface is in Bulgarian.
 - **Installable (PWA)**: on your phone, use "Add to Home Screen" to get an app icon.
 
 ## Run locally (Windows, macOS or Linux)

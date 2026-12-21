@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% block title %}Обслужване/Ремонт · {{ car.name }}{% endblock %}
+{% block content %}
+{% include "_car_head.html" %}
+
+{% if saved %}<div class="flash">Запазено.</div>{% endif %}
+
+<form method="post" action="/cars/{{ car.id }}/service{% if editing %}/{{ editing.id }}{% endif %}" class="card form">
+  <h2>{{ 'Редактирай запис' if editing else 'Нов запис' }}</h2>
+  <div class="grid-3">
+    <div class="field">
+      <span>Вид</span>
+      <div class="segmented" role="radiogroup" aria-label="Вид">
+        <label><input type="radio" name="kind" value="service" {% if form.kind != 'repair' %}checked{% endif %}><span>Обслужване</span></label>
+        <label><input type="radio" name="kind" value="repair" {% if form.kind == 'repair' %}checked{% endif %}><span>Ремонт</span></label>
+      </div>
+    </div>
+    <label>
+      <span>Дата <em class="req">*</em></span>
+      <input name="date" type="text" class="datepicker" autocomplete="off" placeholder="ДД-ММ-ГГГГ" value="{{ form.date }}" required>
+      {% if errors.date %}<small class="error">{{ errors.date }}</small>{% endif %}
+    </label>
+    <label>
+      <span>Километраж (км)</span>
+      <input name="odometer" type="number" min="0" step="1" inputmode="numeric" value="{{ form.odometer }}" placeholder="напр. 125000">
+      {% if errors.odometer %}<small class="error">{{ errors.odometer }}</small>{% endif %}
+    </label>
+  </div>
+  <label>
+    <span>Какво е направено <em class="req">*</em></span>
+    <textarea name="description" rows="3" maxlength="2000" required placeholder="напр. Смяна на масло и филтри">{{ form.description }}</textarea>
+    {% if errors.description %}<small class="error">{{ errors.description }}</small>{% endif %}
+  </label>
+  <div class="grid-2">
+    <label>
+      <span>Цена (€)</span>
+      <input name="cost" inputmode="decimal" value="{{ form.cost }}" placeholder="напр. 120,50">
+      {% if errors.cost %}<small class="error">{{ errors.cost }}</small>{% endif %}
+    </label>
+    <label>
+      <span>Сервиз</span>
+      <input name="workshop" value="{{ form.workshop }}" maxlength="100" placeholder="напр. Сервиз Иванов">
+    </label>
+  </div>
+  <p class="muted small">Ново обслужване обновява „Последно обслужване“ и километража на автомобила.</p>
+  <div class="actions">
+    <button type="submit" class="btn btn-primary">{{ 'Запази промените' if editing else 'Добави запис' }}</button>
+    {% if editing %}<a href="/cars/{{ car.id }}/service" class="btn">Отказ</a>{% endif %}
+  </div>
+</form>
+
+<section class="card">
+  <div class="history-head">
+    <h2>История</h2>
+    {% if records %}<span class="muted">{{ records | length }} {{ 'запис' if records | length == 1 else 'записа' }} · общо {{ total | money }}</span>{% endif %}
+  </div>
+  {% if not records %}
+    <p class="muted">Все още няма записи за обслужване или ремонт.</p>
+  {% else %}
+  <div class="table-wrap">
+    <table class="records">
+      <thead>
+        <tr><th>Дата</th><th>Вид</th><th>Километраж</th><th>Какво е направено</th><th>Сервиз</th><th class="num">Цена</th><th></th></tr>
+      </thead>
+      <tbody>
+        {% for r in records %}
+        <tr {% if editing and editing.id == r.id %}class="is-editing"{% endif %}>
+          <td class="nowrap">{{ r.date | fdate }}</td>
+          <td><span class="pill {{ 'ok' if r.kind == 'service' else 'soon' }}">{{ RECORD_KINDS[r.kind] }}</span></td>
+          <td class="nowrap">{{ r.odometer | km }}</td>
+          <td class="desc">{{ r.description }}</td>
+          <td>{{ r.workshop or '—' }}</td>
+          <td class="num nowrap">{{ r.cost | money }}</td>
+          <td class="row-actions"><div>
+            <a href="/cars/{{ car.id }}/service/{{ r.id }}" class="btn btn-small">Редактирай</a>
+            <form method="post" action="/cars/{{ car.id }}/service/{{ r.id }}/delete" hx-confirm="Да изтрия ли този запис?">
+              <button type="submit" class="btn btn-small btn-danger">Изтрий</button>
+            </form>
+          </div></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

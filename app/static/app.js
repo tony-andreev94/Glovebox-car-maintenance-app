@@ -1,4 +1,4 @@
-// Date pickers: always DD-MM-YYYY, weeks start on Monday. Typing a date works too.
+// Date pickers: always DD-MM-YYYY, in Bulgarian, weeks start on Monday. Typing a date works too.
 function initDatePickers(root) {
   if (!window.flatpickr) return;
   root.querySelectorAll("input.datepicker").forEach((input) => {
@@ -7,7 +7,7 @@ function initDatePickers(root) {
       dateFormat: "d-m-Y",
       allowInput: true,
       disableMobile: true,
-      locale: { firstDayOfWeek: 1 },
+      locale: { ...(flatpickr.l10ns.bg || {}), firstDayOfWeek: 1 },
     });
   });
 }
@@ -33,6 +33,12 @@ document.addEventListener("change", (event) => {
       dateInput.closest("label")?.classList.toggle("is-disabled", !hasVignette);
       if (hasVignette) dateInput.focus();
     }
+  }
+
+  // Photo picker: show the chosen file name next to the button.
+  if (el.type === "file" && el.closest(".file-btn")) {
+    const label = el.closest(".file-btn").parentElement.querySelector(".file-name");
+    if (label) label.textContent = el.files.length ? el.files[0].name : "Няма избран файл";
   }
 
   // Theme: preview immediately; "Save settings" stores it.

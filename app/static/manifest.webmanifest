@@ -1,7 +1,8 @@
 {
-  "name": "Car Maintenance",
-  "short_name": "Cars",
-  "description": "Track maintenance, insurance and vignettes for your cars.",
+  "name": "Поддръжка на автомобили",
+  "short_name": "Коли",
+  "description": "Следете обслужването, ремонтите, застраховката и винетката на автомобилите си.",
+  "lang": "bg",
   "start_url": "/fleet",
   "scope": "/",
   "display": "standalone",

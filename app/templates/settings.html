@@ -1,35 +1,38 @@
 {% extends "base.html" %}
-{% block title %}Settings{% endblock %}
+{% block title %}Настройки{% endblock %}
 {% block content %}
-<h1>Settings</h1>
-{% if saved %}<div class="flash">Settings saved.</div>{% endif %}
+<h1>Настройки</h1>
+{% if saved %}<div class="flash">Настройките са запазени.</div>{% endif %}
 
 <form method="post" action="/settings" class="card form" hx-boost="false">
-  <h2>Appearance</h2>
+  <h2>Изглед</h2>
   <div class="field">
-    <span>Theme</span>
-    <div class="segmented" role="radiogroup" aria-label="Theme">
-      <label><input type="radio" name="theme" value="light" {% if settings.theme != 'dark' %}checked{% endif %}><span>Light</span></label>
-      <label><input type="radio" name="theme" value="dark" {% if settings.theme == 'dark' %}checked{% endif %}><span>Dark</span></label>
+    <span>Тема</span>
+    <div class="segmented" role="radiogroup" aria-label="Тема">
+      <label><input type="radio" name="theme" value="light" {% if settings.theme != 'dark' %}checked{% endif %}><span>Светла</span></label>
+      <label><input type="radio" name="theme" value="dark" {% if settings.theme == 'dark' %}checked{% endif %}><span>Тъмна</span></label>
     </div>
   </div>
 
-  <h2>Maintenance</h2>
+  <h2>Обслужване</h2>
   <label>
-    <span>Maintenance interval (months)</span>
+    <span>Интервал между обслужванията (месеци)</span>
     <input name="maintenance_interval_months" type="number" min="1" max="120"
            value="{{ settings.maintenance_interval_months }}">
-    <small class="muted">Used to work out the next maintenance date from the last one.</small>
+    <small class="muted">Използва се за изчисляване на следващото обслужване от последното.</small>
   </label>
 
   <div class="actions">
-    <button type="submit" class="btn btn-primary">Save settings</button>
+    <button type="submit" class="btn btn-primary">Запази настройките</button>
   </div>
 </form>
 
 <section class="card">
-  <h2>Export data</h2>
-  <p class="muted">Download all your cars and their dates as a CSV file (opens in Excel, Numbers or Google Sheets).</p>
-  <a href="/export.csv" class="btn btn-primary" hx-boost="false" download>Export to CSV</a>
+  <h2>Експорт на данни</h2>
+  <p class="muted">Изтеглете данните като CSV файл (отваря се в Excel, Numbers или Google Sheets).</p>
+  <div class="actions">
+    <a href="/export.csv" class="btn btn-primary" hx-boost="false" download>Експорт на автомобилите (CSV)</a>
+    <a href="/export-service.csv" class="btn" hx-boost="false" download>Експорт на обслужванията и ремонтите (CSV)</a>
+  </div>
 </section>
 {% endblock %}

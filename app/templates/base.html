@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="{{ settings.theme }}">
+<html lang="bg" data-theme="{{ settings.theme }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}Car Maintenance{% endblock %} · Car Maintenance</title>
+  <title>{% block title %}Поддръжка на автомобили{% endblock %} · Поддръжка на автомобили</title>
   <meta name="theme-color" content="{{ '#14161a' if settings.theme == 'dark' else '#2563eb' }}">
   <meta name="htmx-config" content='{"responseHandling":[{"code":"204","swap":false},{"code":"[23]..","swap":true},{"code":"422","swap":true},{"code":"[45]..","swap":false,"error":true}]}'>
   <link rel="manifest" href="/manifest.webmanifest">
@@ -15,6 +15,7 @@
   <link rel="stylesheet" href="/static/style.css">
   <script src="/static/htmx.min.js" defer></script>
   <script src="/static/flatpickr.min.js" defer></script>
+  <script src="/static/flatpickr-bg.js" defer></script>
   <script src="/static/app.js" defer></script>
 </head>
 <body hx-boost="true">
@@ -22,19 +23,20 @@
     <aside class="sidebar">
       <div class="brand">
         <img src="/static/icon.svg" alt="" width="28" height="28">
-        <span>Car Maintenance</span>
+        <span>Поддръжка на автомобили</span>
       </div>
-      <a href="/cars/new" class="btn btn-primary add-car {% if active == 'add' %}active{% endif %}">+ Add car</a>
+      <a href="/cars/new" class="btn btn-primary add-car {% if active == 'add' %}active{% endif %}">+ Добави автомобил</a>
       <nav>
-        <a href="/fleet" class="nav-item {% if active == 'fleet' %}active{% endif %}">My fleet</a>
+        <a href="/fleet" class="nav-item {% if active == 'fleet' %}active{% endif %}">Моят автопарк</a>
         <div class="subnav">
           {% for c in cars %}
           <a href="/cars/{{ c.id }}" class="nav-sub {% if active == 'car-' ~ c.id %}active{% endif %}">{{ c.name }}</a>
+          <a href="/cars/{{ c.id }}/service" class="nav-subsub {% if active == 'service-' ~ c.id %}active{% endif %}">Обслужване/Ремонт</a>
           {% else %}
-          <span class="nav-empty">No cars yet</span>
+          <span class="nav-empty">Все още няма автомобили</span>
           {% endfor %}
         </div>
-        <a href="/settings" class="nav-item {% if active == 'settings' %}active{% endif %}">Settings</a>
+        <a href="/settings" class="nav-item {% if active == 'settings' %}active{% endif %}">Настройки</a>
       </nav>
     </aside>
     <main class="content">

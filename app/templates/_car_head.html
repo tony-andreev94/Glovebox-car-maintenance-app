@@ -1,0 +1,18 @@
+<div class="page-head">
+  {% if car.photo %}
+  <img src="/photos/{{ car.photo }}" alt="Снимка на {{ car.name }}" class="car-photo">
+  {% else %}
+  <div class="car-photo car-photo-empty" aria-hidden="true"><img src="/static/icon.svg" alt=""></div>
+  {% endif %}
+  <div>
+    <h1>{{ car.name }}</h1>
+    <p class="muted">
+      {{ [car.make, car.model] | select | join(' ') or 'Без марка и модел' }}
+      {% if car.license_plate %}<span class="plate">{{ car.license_plate }}</span>{% endif %}
+    </p>
+  </div>
+</div>
+<nav class="tabs">
+  <a href="/cars/{{ car.id }}" class="{% if active == 'car-' ~ car.id %}active{% endif %}">Общ преглед</a>
+  <a href="/cars/{{ car.id }}/service" class="{% if active == 'service-' ~ car.id %}active{% endif %}">Обслужване/Ремонт</a>
+</nav>

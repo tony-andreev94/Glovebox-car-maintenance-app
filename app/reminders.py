@@ -78,28 +78,28 @@ def build_reminders(car: dict, interval_months: int) -> list[Reminder]:
     if insurance:
         reminders.append(Reminder(
             "insurance",
-            f"Insurance expires: {label}",
+            f"Изтича застраховка: {label}",
             insurance,
-            f"The insurance for {label} is valid until {show_date(insurance)}. Renew it before then.",
+            f"Застраховката на {label} е валидна до {show_date(insurance)}. Подновете я преди това.",
         ))
 
     vignette = parse_date(car.get("vignette_valid_until")) if car.get("has_vignette") else None
     if vignette:
         reminders.append(Reminder(
             "vignette",
-            f"Vignette expires: {label}",
+            f"Изтича винетка: {label}",
             vignette,
-            f"The vignette for {label} is valid until {show_date(vignette)}. Buy a new one before then.",
+            f"Винетката на {label} е валидна до {show_date(vignette)}. Купете нова преди това.",
         ))
 
     maintenance = next_maintenance(car, interval_months)
     if maintenance:
-        odo = f" Odometer at last check: {car['odometer']} km." if car.get("odometer") is not None else ""
+        odo = f" Километраж при последната проверка: {car['odometer']} км." if car.get("odometer") is not None else ""
         reminders.append(Reminder(
             "maintenance",
-            f"Maintenance due: {label}",
+            f"Предстоящо обслужване: {label}",
             maintenance,
-            f"Last maintenance for {label} was on {show_date(parse_date(car['last_maintenance']))}.{odo}",
+            f"Последното обслужване на {label} е било на {show_date(parse_date(car['last_maintenance']))}.{odo}",
         ))
 
     return reminders

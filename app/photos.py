@@ -23,9 +23,9 @@ class PhotoError(ValueError):
 def save_photo(car_id: int, data: bytes) -> str:
     """Store an uploaded image and return its file name."""
     if not data:
-        raise PhotoError("Choose a photo to upload.")
+        raise PhotoError("Изберете снимка за качване.")
     if len(data) > MAX_UPLOAD_BYTES:
-        raise PhotoError("That photo is too large (max 25 MB).")
+        raise PhotoError("Снимката е твърде голяма (максимум 25 MB).")
     try:
         with Image.open(BytesIO(data)) as img:
             img = ImageOps.exif_transpose(img)  # respect phone rotation
@@ -35,7 +35,7 @@ def save_photo(car_id: int, data: bytes) -> str:
             db.PHOTOS_DIR.mkdir(parents=True, exist_ok=True)
             img.save(db.PHOTOS_DIR / name, "JPEG", quality=85, optimize=True)
     except (UnidentifiedImageError, OSError, Image.DecompressionBombError):
-        raise PhotoError("That file isn't a supported image (use JPG, PNG, WebP or GIF).")
+        raise PhotoError("Файлът не е поддържано изображение (използвайте JPG, PNG, WebP или GIF).")
     return name
 
 

@@ -27,7 +27,7 @@ def add_car(client, **data):
 def test_add_car_requires_name(client):
     r = client.post("/cars", data={"name": "  "})
     assert r.status_code == 422
-    assert "Car name is required" in r.text
+    assert "Името на автомобила е задължително" in r.text
 
 
 def test_add_car_and_see_it_in_fleet(client):
@@ -40,7 +40,7 @@ def test_add_car_and_see_it_in_fleet(client):
 def test_update_details_and_reminders(client):
     car_id = add_car(client)
     page = client.get(f"/cars/{car_id}").text
-    assert "Add reminders to calendar" in page and "disabled" in page
+    assert "Добави напомняния в календара" in page and "disabled" in page
 
     r = client.post(f"/cars/{car_id}", data={
         "name": "Family car", "odometer": "125000", "last_maintenance": "2026-03-15",
@@ -69,7 +69,7 @@ def test_no_vignette_clears_date(client):
         "has_vignette": "no", "vignette_valid_until": "2027-06-30",
     })
     page = client.get(f"/cars/{car_id}").text
-    assert 'name="vignette_valid_until" type="text" class="datepicker" autocomplete="off" placeholder="DD-MM-YYYY" value=""' in page
+    assert 'name="vignette_valid_until" type="text" class="datepicker" autocomplete="off" placeholder="ДД-ММ-ГГГГ" value=""' in page
     assert client.get(f"/cars/{car_id}/reminders.ics").text.count("BEGIN:VEVENT") == 2
 
 
@@ -77,7 +77,7 @@ def test_invalid_odometer(client):
     car_id = add_car(client)
     r = client.post(f"/cars/{car_id}", data={"name": "Family car", "odometer": "abc"})
     assert r.status_code == 422
-    assert "whole number" in r.text
+    assert "цяло число" in r.text
 
 
 def test_settings_and_csv_export(client):
@@ -119,7 +119,7 @@ def test_dates_accept_and_show_dd_mm_yyyy(client):
     assert rows[0]["last_maintenance"] == "2026-03-15"
 
     r = client.post(f"/cars/{car_id}", data={"name": "Family car", "last_maintenance": "31-02-2026"})
-    assert r.status_code == 422 and "DD-MM-YYYY" in r.text
+    assert r.status_code == 422 and "ДД-ММ-ГГГГ" in r.text
 
 
 def make_image(fmt="PNG", size=(3000, 2000)):
@@ -155,7 +155,7 @@ def test_photo_upload_replace_and_remove(client, tmp_path):
 def test_photo_rejects_non_images_and_bad_names(client):
     car_id = add_car(client)
     r = client.post(f"/cars/{car_id}/photo", files={"photo": ("x.txt", b"hello", "text/plain")})
-    assert r.status_code == 422 and "supported image" in r.text
+    assert r.status_code == 422 and "поддържано изображение" in r.text
     assert client.get("/photos/..%2Fcar-maintenance.db").status_code == 404
 
 
@@ -180,3 +180,63 @@ def test_old_database_gets_photo_column(tmp_path, monkeypatch):
     importlib.reload(db)
     db.init_db()
     assert db.get_car(1)["photo"] is None
+
+
+def test_service_log_add_edit_delete(client):
+    car_id = add_car(client)
+    client.post(f"/cars/{car_id}", data={"name": "Family car", "license_plate": "CA1234AB", "odometer": "100000",
+                                         "last_maintenance": "01-01-2026", "has_vignette": "no"})
+    page = client.get(f"/cars/{car_id}/service").text
+    assert "Обслужване/Ремонт" in page and "Все още няма записи" in page
+
+    r = client.post(f"/cars/{car_id}/service", data={
+        "kind": "service", "date": "10-06-2026", "odometer": "110 500",
+        "description": "Смяна на масло и филтри", "cost": "120,50", "workshop": "Сервиз Иванов",
+    }, follow_redirects=False)
+    assert r.status_code == 303
+    client.post(f"/cars/{car_id}/service", data={
+        "kind": "repair", "date": "01-08-2026", "description": "Нов акумулатор", "cost": "200",
+    })
+    page = client.get(f"/cars/{car_id}/service").text
+    assert "Смяна на масло и филтри" in page and "Нов акумулатор" in page
+    assert "110 500 км" in page
+    assert "320,50 €" in page  # total
+
+    # The service moved "last maintenance" and the odometer forward; the repair did not.
+    from app import db
+    car = db.get_car(car_id)
+    assert car["last_maintenance"] == "2026-06-10"
+    assert car["odometer"] == 110500
+
+    rec = db.list_records(car_id)[0]  # newest first: the repair
+    assert rec["kind"] == "repair"
+    assert 'value="200,00"' in client.get(f"/cars/{car_id}/service/{rec['id']}").text
+    client.post(f"/cars/{car_id}/service/{rec['id']}", data={
+        "kind": "repair", "date": "02-08-2026", "description": "Нов акумулатор Varta", "cost": "210",
+    })
+    assert "Нов акумулатор Varta" in client.get(f"/cars/{car_id}/service").text
+
+    client.post(f"/cars/{car_id}/service/{rec['id']}/delete")
+    assert "Нов акумулатор" not in client.get(f"/cars/{car_id}/service").text
+
+    rows = list(csv.DictReader(io.StringIO(client.get("/export-service.csv").text.lstrip("\ufeff"))))
+    assert rows == [{"car": "Family car", "license_plate": "CA1234AB", "type": "service", "date": "2026-06-10",
+                     "odometer": "110500", "description": "Смяна на масло и филтри", "cost_eur": "120.50",
+                     "workshop": "Сервиз Иванов"}]
+
+
+def test_service_log_validation(client):
+    car_id = add_car(client)
+    r = client.post(f"/cars/{car_id}/service", data={"kind": "service", "date": "nope", "description": "",
+                                                      "cost": "abc"})
+    assert r.status_code == 422
+    assert "валидна дата" in r.text and "Опишете какво е направено" in r.text and "Цената трябва" in r.text
+
+
+def test_sidebar_has_service_subpage_and_delete_car_removes_records(client):
+    car_id = add_car(client)
+    client.post(f"/cars/{car_id}/service", data={"kind": "service", "date": "10-06-2026", "description": "x"})
+    assert f'href="/cars/{car_id}/service"' in client.get("/fleet").text
+    client.post(f"/cars/{car_id}/delete")
+    from app import db
+    assert db.list_all_records() == []

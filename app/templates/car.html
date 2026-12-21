@@ -1,44 +1,31 @@
 {% extends "base.html" %}
 {% block title %}{{ car.name }}{% endblock %}
 {% block content %}
-<div class="page-head">
-  {% if car.photo %}
-  <img src="/photos/{{ car.photo }}" alt="Photo of {{ car.name }}" class="car-photo">
-  {% else %}
-  <div class="car-photo car-photo-empty" aria-hidden="true"><img src="/static/icon.svg" alt=""></div>
-  {% endif %}
-  <div>
-    <h1>{{ car.name }}</h1>
-    <p class="muted">
-      {{ [car.make, car.model] | select | join(' ') or 'Make and model not set' }}
-      {% if car.license_plate %}<span class="plate">{{ car.license_plate }}</span>{% endif %}
-    </p>
-  </div>
-</div>
+{% include "_car_head.html" %}
 
-{% if created %}<div class="flash">Car added. Now fill in its odometer, maintenance, insurance and vignette.</div>{% endif %}
-{% if saved %}<div class="flash">Saved.</div>{% endif %}
-{% if errors %}<div class="flash flash-error">Please fix the highlighted fields.</div>{% endif %}
+{% if created %}<div class="flash">Автомобилът е добавен. Сега попълнете километраж, обслужване, застраховка и винетка.</div>{% endif %}
+{% if saved %}<div class="flash">Запазено.</div>{% endif %}
+{% if errors %}<div class="flash flash-error">Моля, поправете отбелязаните полета.</div>{% endif %}
 
 <div class="status-row">
   {% set ins = date_status(car.insurance_valid_until) %}
   <div class="card stat">
-    <span class="stat-label">Insurance</span>
+    <span class="stat-label">Застраховка</span>
     <strong>{{ car.insurance_valid_until | fdate }}</strong>
     {% if ins %}<span class="pill {{ ins.status }}">{{ ins.text }}</span>{% endif %}
   </div>
   <div class="card stat">
-    <span class="stat-label">Vignette</span>
+    <span class="stat-label">Винетка</span>
     {% if car.has_vignette %}
       {% set vig = date_status(car.vignette_valid_until) %}
       <strong>{{ car.vignette_valid_until | fdate }}</strong>
       {% if vig %}<span class="pill {{ vig.status }}">{{ vig.text }}</span>{% endif %}
     {% else %}
-      <strong>None</strong>
+      <strong>Няма</strong>
     {% endif %}
   </div>
   <div class="card stat">
-    <span class="stat-label">Next maintenance</span>
+    <span class="stat-label">Следващо обслужване</span>
     {% set mnt = date_status(next_maintenance) %}
     <strong>{{ next_maintenance | fdate }}</strong>
     {% if mnt %}<span class="pill {{ mnt.status }}">{{ mnt.text }}</span>{% endif %}
@@ -46,82 +33,83 @@
 </div>
 
 <form method="post" action="/cars/{{ car.id }}" class="card form">
-  <h2>Maintenance &amp; documents</h2>
+  <h2>Обслужване и документи</h2>
   <div class="grid-2">
     <label>
-      <span>Odometer (km)</span>
+      <span>Километраж (км)</span>
       <input name="odometer" type="number" min="0" step="1" inputmode="numeric"
-             value="{{ car.odometer if car.odometer is not none else '' }}" placeholder="e.g. 125000">
+             value="{{ car.odometer if car.odometer is not none else '' }}" placeholder="напр. 125000">
       {% if errors.odometer %}<small class="error">{{ errors.odometer }}</small>{% endif %}
     </label>
     <label>
-      <span>Last maintenance</span>
-      <input name="last_maintenance" type="text" class="datepicker" autocomplete="off" placeholder="DD-MM-YYYY" value="{{ car.last_maintenance | dval }}">
+      <span>Последно обслужване</span>
+      <input name="last_maintenance" type="text" class="datepicker" autocomplete="off" placeholder="ДД-ММ-ГГГГ" value="{{ car.last_maintenance | dval }}">
       {% if errors.last_maintenance %}<small class="error">{{ errors.last_maintenance }}</small>{% endif %}
-      <small class="muted">Next one is due {{ interval_months }} months later (change in Settings).</small>
+      <small class="muted">Следващото е след {{ interval_months }} месеца (променя се в Настройки).</small>
     </label>
     <label>
-      <span>Insurance valid until</span>
-      <input name="insurance_valid_until" type="text" class="datepicker" autocomplete="off" placeholder="DD-MM-YYYY" value="{{ car.insurance_valid_until | dval }}">
+      <span>Застраховка валидна до</span>
+      <input name="insurance_valid_until" type="text" class="datepicker" autocomplete="off" placeholder="ДД-ММ-ГГГГ" value="{{ car.insurance_valid_until | dval }}">
       {% if errors.insurance_valid_until %}<small class="error">{{ errors.insurance_valid_until }}</small>{% endif %}
     </label>
     <div class="field">
-      <span>Vignette</span>
-      <div class="segmented" role="radiogroup" aria-label="Vignette">
-        <label><input type="radio" name="has_vignette" value="yes" {% if car.has_vignette %}checked{% endif %}><span>Yes</span></label>
-        <label><input type="radio" name="has_vignette" value="no" {% if not car.has_vignette %}checked{% endif %}><span>No</span></label>
+      <span>Винетка</span>
+      <div class="segmented" role="radiogroup" aria-label="Винетка">
+        <label><input type="radio" name="has_vignette" value="yes" {% if car.has_vignette %}checked{% endif %}><span>Да</span></label>
+        <label><input type="radio" name="has_vignette" value="no" {% if not car.has_vignette %}checked{% endif %}><span>Не</span></label>
       </div>
     </div>
     <label class="vignette-date {% if not car.has_vignette %}is-disabled{% endif %}">
-      <span>Vignette valid until</span>
-      <input name="vignette_valid_until" type="text" class="datepicker" autocomplete="off" placeholder="DD-MM-YYYY" value="{{ car.vignette_valid_until | dval }}"
+      <span>Винетка валидна до</span>
+      <input name="vignette_valid_until" type="text" class="datepicker" autocomplete="off" placeholder="ДД-ММ-ГГГГ" value="{{ car.vignette_valid_until | dval }}"
              {% if not car.has_vignette %}disabled{% endif %}>
       {% if errors.vignette_valid_until %}<small class="error">{{ errors.vignette_valid_until }}</small>{% endif %}
     </label>
   </div>
 
   <details class="car-details" {% if errors.name %}open{% endif %}>
-    <summary>Edit car details</summary>
+    <summary>Редактирай данните на автомобила</summary>
     <label>
-      <span>Car name <em class="req">*</em></span>
+      <span>Име на автомобила <em class="req">*</em></span>
       <input name="name" value="{{ car.name or '' }}" required maxlength="100">
       {% if errors.name %}<small class="error">{{ errors.name }}</small>{% endif %}
     </label>
     <div class="grid-3">
-      <label><span>Make</span><input name="make" value="{{ car.make or '' }}" maxlength="60"></label>
-      <label><span>Model</span><input name="model" value="{{ car.model or '' }}" maxlength="60"></label>
-      <label><span>License plate</span><input name="license_plate" value="{{ car.license_plate or '' }}" maxlength="20"></label>
+      <label><span>Марка</span><input name="make" value="{{ car.make or '' }}" maxlength="60"></label>
+      <label><span>Модел</span><input name="model" value="{{ car.model or '' }}" maxlength="60"></label>
+      <label><span>Рег. номер</span><input name="license_plate" value="{{ car.license_plate or '' }}" maxlength="20"></label>
     </div>
   </details>
 
   <div class="actions">
-    <button type="submit" class="btn btn-primary">Save</button>
+    <button type="submit" class="btn btn-primary">Запази</button>
   </div>
 </form>
 
 <section class="card photo-card">
-  <h2>Photo</h2>
+  <h2>Снимка</h2>
   <form method="post" action="/cars/{{ car.id }}/photo" enctype="multipart/form-data" class="photo-form">
-    <input name="photo" type="file" accept="image/*" required>
-    <button type="submit" class="btn btn-primary">{{ 'Replace photo' if car.photo else 'Upload photo' }}</button>
+    <label class="btn file-btn"><input name="photo" type="file" accept="image/*" required><span>Избери снимка</span></label>
+    <span class="file-name muted">Няма избран файл</span>
+    <button type="submit" class="btn btn-primary">{{ 'Смени снимката' if car.photo else 'Качи снимка' }}</button>
   </form>
   {% if errors.photo %}<small class="error">{{ errors.photo }}</small>{% endif %}
   {% if car.photo %}
   <form method="post" action="/cars/{{ car.id }}/photo/delete" class="photo-remove">
-    <button type="submit" class="btn btn-danger">Remove photo</button>
+    <button type="submit" class="btn btn-danger">Премахни снимката</button>
   </form>
   {% endif %}
 </section>
 
 <section class="card reminders">
-  <h2>Calendar reminders</h2>
+  <h2>Напомняния в календара</h2>
   {% if ready and reminders %}
-    <p class="muted">Add these dates to your calendar so you get reminded before they come up.</p>
+    <p class="muted">Добавете датите в календара си, за да получите напомняне преди тях.</p>
     <div class="reminder-actions">
       <a href="/cars/{{ car.id }}/reminders.ics" class="btn btn-primary" hx-boost="false" download>
-        Add to Apple / iOS Calendar (.ics)
+        Добави в Apple / iOS календар (.ics)
       </a>
-      <span class="muted small">One file with all {{ reminders | length }} reminders, with alerts 7 days and 1 day before.</span>
+      <span class="muted small">Един файл с всички {{ reminders | length }} напомняния, с известия 7 дни и 1 ден преди датата.</span>
     </div>
     <ul class="reminder-list">
       {% for item in reminders %}
@@ -130,21 +118,21 @@
           <strong>{{ item.r.title }}</strong>
           <span class="muted">{{ item.r.day | fdate }}</span>
         </div>
-        <a href="{{ item.google }}" class="btn" target="_blank" rel="noopener" hx-boost="false">Add to Google Calendar</a>
+        <a href="{{ item.google }}" class="btn" target="_blank" rel="noopener" hx-boost="false">Добави в Google Календар</a>
       </li>
       {% endfor %}
     </ul>
   {% else %}
     <p class="muted">
-      Fill in the last maintenance date, insurance date and vignette details, then save,
-      to add reminders to Google or Apple Calendar.
+      Попълнете датата на последното обслужване, застраховката и винетката и запазете,
+      за да добавите напомняния в Google или Apple календар.
     </p>
-    <button class="btn" disabled>Add reminders to calendar</button>
+    <button class="btn" disabled>Добави напомняния в календара</button>
   {% endif %}
 </section>
 
 <form method="post" action="/cars/{{ car.id }}/delete" class="danger-zone"
-      hx-confirm="Delete {{ car.name }}? This can't be undone.">
-  <button type="submit" class="btn btn-danger">Delete car</button>
+      hx-confirm="Да изтрия ли {{ car.name }}? Това не може да бъде отменено.">
+  <button type="submit" class="btn btn-danger">Изтрий автомобила</button>
 </form>
 {% endblock %}

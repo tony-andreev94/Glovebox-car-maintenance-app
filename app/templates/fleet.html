@@ -1,12 +1,12 @@
 {% extends "base.html" %}
-{% block title %}My fleet{% endblock %}
+{% block title %}Моят автопарк{% endblock %}
 {% block content %}
-<h1>My fleet</h1>
+<h1>Моят автопарк</h1>
 
 {% if not fleet %}
 <div class="card empty">
-  <p>You haven't added any cars yet.</p>
-  <a href="/cars/new" class="btn btn-primary">+ Add your first car</a>
+  <p>Все още не сте добавили автомобил.</p>
+  <a href="/cars/new" class="btn btn-primary">+ Добавете първия си автомобил</a>
 </div>
 {% else %}
 <div class="fleet-grid">
@@ -17,26 +17,26 @@
       <h2>{{ car.name }}</h2>
       {% if car.license_plate %}<span class="plate">{{ car.license_plate }}</span>{% endif %}
     </div>
-    <p class="muted">{{ [car.make, car.model] | select | join(' ') or 'Make and model not set' }}</p>
+    <p class="muted">{{ [car.make, car.model] | select | join(' ') or 'Без марка и модел' }}</p>
     <dl class="mini">
       {% set ins = date_status(car.insurance_valid_until) %}
-      <dt>Insurance</dt>
-      <dd>{% if ins %}<span class="pill {{ ins.status }}">{{ ins.text }}</span>{% else %}<span class="muted">not set</span>{% endif %}</dd>
+      <dt>Застраховка</dt>
+      <dd>{% if ins %}<span class="pill {{ ins.status }}">{{ ins.text }}</span>{% else %}<span class="muted">не е въведена</span>{% endif %}</dd>
 
-      <dt>Vignette</dt>
+      <dt>Винетка</dt>
       <dd>
         {% if car.has_vignette %}
           {% set vig = date_status(car.vignette_valid_until) %}
-          {% if vig %}<span class="pill {{ vig.status }}">{{ vig.text }}</span>{% else %}<span class="muted">no date</span>{% endif %}
-        {% else %}<span class="muted">none</span>{% endif %}
+          {% if vig %}<span class="pill {{ vig.status }}">{{ vig.text }}</span>{% else %}<span class="muted">без дата</span>{% endif %}
+        {% else %}<span class="muted">няма</span>{% endif %}
       </dd>
 
       {% set mnt = date_status(car.next_maintenance) %}
-      <dt>Maintenance</dt>
-      <dd>{% if mnt %}<span class="pill {{ mnt.status }}">due {{ mnt.text }}</span>{% else %}<span class="muted">not set</span>{% endif %}</dd>
+      <dt>Обслужване</dt>
+      <dd>{% if mnt %}<span class="pill {{ mnt.status }}">{{ mnt.text }}</span>{% else %}<span class="muted">не е въведено</span>{% endif %}</dd>
 
-      <dt>Odometer</dt>
-      <dd>{{ '{:,}'.format(car.odometer).replace(',', ' ') ~ ' km' if car.odometer is not none else '—' }}</dd>
+      <dt>Километраж</dt>
+      <dd>{{ car.odometer | km }}</dd>
     </dl>
   </a>
   {% endfor %}

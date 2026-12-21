@@ -31,7 +31,7 @@ async def lifespan(_app: FastAPI):
     yield
 
 
-app = FastAPI(title="Car Maintenance", docs_url=None, redoc_url=None, lifespan=lifespan)
+app = FastAPI(title="Поддръжка на автомобили", docs_url=None, redoc_url=None, lifespan=lifespan)
 app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
 templates = Jinja2Templates(directory=BASE_DIR / "templates")
 
@@ -52,11 +52,26 @@ def date_status(value: str | date | None) -> dict | None:
         return None
     days = (d - date.today()).days
     if days < 0:
-        return {"days": days, "status": "expired", "text": f"expired {abs(days)} day{'s' if days != -1 else ''} ago"}
+        return {"days": days, "status": "expired", "text": f"просрочено с {plural_days(-days)}"}
     if days == 0:
-        return {"days": 0, "status": "soon", "text": "today"}
+        return {"days": 0, "status": "soon", "text": "днес"}
     status = "soon" if days <= SOON_DAYS else "ok"
-    return {"days": days, "status": status, "text": f"in {days} day{'s' if days != 1 else ''}"}
+    return {"days": days, "status": status, "text": f"след {plural_days(days)}"}
+
+
+def plural_days(n: int) -> str:
+    return f"{n} ден" if n == 1 else f"{n} дни"
+
+
+def format_money(value: float | None) -> str:
+    if value is None:
+        return "—"
+    text = f"{value:,.2f}".replace(",", " ").replace(".", ",")
+    return f"{text} €"
+
+
+def format_km(value: int | None) -> str:
+    return "—" if value is None else f"{value:,}".replace(",", " ") + " км"
 
 
 def date_value(value: str | None) -> str:
@@ -67,6 +82,9 @@ def date_value(value: str | None) -> str:
 
 templates.env.filters["fdate"] = format_date
 templates.env.filters["dval"] = date_value
+templates.env.filters["money"] = format_money
+templates.env.filters["km"] = format_km
+templates.env.globals["RECORD_KINDS"] = {"service": "Обслужване", "repair": "Ремонт"}
 templates.env.globals["date_status"] = date_status
 
 
@@ -96,7 +114,7 @@ def interval_months() -> int:
 def get_car_or_404(car_id: int) -> dict:
     car = db.get_car(car_id)
     if not car:
-        raise HTTPException(status_code=404, detail="Car not found")
+        raise HTTPException(status_code=404, detail="Автомобилът не е намерен")
     return car
 
 
@@ -133,7 +151,7 @@ def create_car(
     form = {"name": name, "make": make, "model": model, "license_plate": license_plate}
     if not clean(name):
         return render(request, "add_car.html", active="add", form=form,
-                      errors={"name": "Car name is required."}, status_code=422)
+                      errors={"name": "Името на автомобила е задължително."}, status_code=422)
     data = read_upload(photo)
     car_id = db.create_car(clean(name), clean(make), clean(model), clean(license_plate))
     if data:
@@ -207,7 +225,7 @@ def update_car(
     }
 
     if not fields["name"]:
-        errors["name"] = "Car name is required."
+        errors["name"] = "Името на автомобила е задължително."
 
     odo = clean(odometer)
     if odo is None:
@@ -218,7 +236,7 @@ def update_car(
             if fields["odometer"] < 0:
                 raise ValueError
         except ValueError:
-            errors["odometer"] = "Odometer must be a whole number (0 or more)."
+            errors["odometer"] = "Километражът трябва да е цяло число (0 или повече)."
 
     for key, raw in (
         ("last_maintenance", last_maintenance),
@@ -228,7 +246,7 @@ def update_car(
         value = clean(raw)
         parsed = parse_date(value)
         if value and not parsed:
-            errors[key] = "Enter a valid date (DD-MM-YYYY)."
+            errors[key] = "Въведете валидна дата (ДД-ММ-ГГГГ)."
             fields[key] = value
         else:
             fields[key] = parsed.isoformat() if parsed else None
@@ -286,7 +304,7 @@ def car_ics(car_id: int):
     car = get_car_or_404(car_id)
     reminders = build_reminders(car, interval_months())
     if not reminders:
-        raise HTTPException(status_code=404, detail="No dates to remind about yet")
+        raise HTTPException(status_code=404, detail="Все още няма дати за напомняне")
     safe_name = "".join(c if c.isalnum() else "-" for c in car["name"]).strip("-") or "car"
     return Response(
         build_ics(car, reminders),
@@ -335,6 +353,149 @@ def export_csv():
         ])
     filename = f"car-maintenance-{date.today().isoformat()}.csv"
     # BOM so Excel opens UTF-8 (e.g. Cyrillic names) correctly.
+    return Response(
+        "\ufeff" + buffer.getvalue(),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+# ---------- service & repair log ----------
+
+def parse_record_form(kind: str, date_: str, odometer: str, description: str, cost: str,
+                      workshop: str) -> tuple[dict, dict]:
+    """Validate the service/repair form. Returns (fields, errors)."""
+    errors: dict[str, str] = {}
+    form = {"kind": kind, "date": date_, "odometer": odometer, "description": description,
+            "cost": cost, "workshop": workshop}
+    fields: dict = {"kind": kind if kind in ("service", "repair") else "service",
+                    "description": clean(description), "workshop": clean(workshop)}
+
+    parsed = parse_date(clean(date_))
+    if not parsed:
+        errors["date"] = "Въведете валидна дата (ДД-ММ-ГГГГ)."
+    fields["date"] = parsed.isoformat() if parsed else None
+
+    if not fields["description"]:
+        errors["description"] = "Опишете какво е направено."
+
+    odo = clean(odometer)
+    fields["odometer"] = None
+    if odo:
+        try:
+            fields["odometer"] = int(odo.replace(" ", "").replace(",", ""))
+            if fields["odometer"] < 0:
+                raise ValueError
+        except ValueError:
+            errors["odometer"] = "Километражът трябва да е цяло число (0 или повече)."
+
+    price = clean(cost)
+    fields["cost"] = None
+    if price:
+        try:
+            fields["cost"] = round(float(price.replace(" ", "").replace("€", "").replace(",", ".")), 2)
+            if fields["cost"] < 0:
+                raise ValueError
+        except ValueError:
+            errors["cost"] = "Цената трябва да е число, напр. 120,50."
+    return fields, {**errors, "_form": form} if errors else {}
+
+
+def sync_car_from_record(car: dict, fields: dict) -> None:
+    """A newer service moves the car's "last maintenance" forward; a higher reading updates the odometer."""
+    updates = {}
+    if fields["kind"] == "service" and fields["date"] and fields["date"] > (car.get("last_maintenance") or ""):
+        updates["last_maintenance"] = fields["date"]
+    if fields["odometer"] is not None and fields["odometer"] > (car.get("odometer") or -1):
+        updates["odometer"] = fields["odometer"]
+    if updates:
+        db.update_car(car["id"], **updates)
+
+
+def service_page(request: Request, car: dict, form: dict | None = None, errors: dict | None = None,
+                 editing: dict | None = None, saved: bool = False, status_code: int = 200):
+    records = db.list_records(car["id"])
+    total = sum(r["cost"] or 0 for r in records)
+    default_form = {"kind": "service", "date": show_date(date.today()), "odometer": "", "description": "",
+                    "cost": "", "workshop": ""}
+    return render(
+        request, "service.html", status_code=status_code,
+        active=f"service-{car['id']}", car=car, records=records, total=total,
+        form=form or default_form, errors=errors or {}, editing=editing, saved=saved,
+    )
+
+
+@app.get("/cars/{car_id}/service")
+def service_log(request: Request, car_id: int, saved: int = 0):
+    return service_page(request, get_car_or_404(car_id), saved=bool(saved))
+
+
+@app.post("/cars/{car_id}/service")
+def add_record(
+    request: Request, car_id: int,
+    kind: str = Form("service"), date_: str = Form("", alias="date"), odometer: str = Form(""),
+    description: str = Form(""), cost: str = Form(""), workshop: str = Form(""),
+):
+    car = get_car_or_404(car_id)
+    fields, errors = parse_record_form(kind, date_, odometer, description, cost, workshop)
+    if errors:
+        return service_page(request, car, form=errors.pop("_form"), errors=errors, status_code=422)
+    db.create_record(car_id, **fields)
+    sync_car_from_record(car, fields)
+    return RedirectResponse(f"/cars/{car_id}/service?saved=1", status_code=303)
+
+
+@app.get("/cars/{car_id}/service/{record_id}")
+def edit_record_page(request: Request, car_id: int, record_id: int):
+    car = get_car_or_404(car_id)
+    record = db.get_record(car_id, record_id)
+    if not record:
+        raise HTTPException(status_code=404, detail="Записът не е намерен")
+    form = {**record, "date": date_value(record["date"]),
+            "odometer": "" if record["odometer"] is None else record["odometer"],
+            "cost": "" if record["cost"] is None else f"{record['cost']:.2f}".replace(".", ","),
+            "workshop": record["workshop"] or ""}
+    return service_page(request, car, form=form, editing=record)
+
+
+@app.post("/cars/{car_id}/service/{record_id}")
+def update_record(
+    request: Request, car_id: int, record_id: int,
+    kind: str = Form("service"), date_: str = Form("", alias="date"), odometer: str = Form(""),
+    description: str = Form(""), cost: str = Form(""), workshop: str = Form(""),
+):
+    car = get_car_or_404(car_id)
+    record = db.get_record(car_id, record_id)
+    if not record:
+        raise HTTPException(status_code=404, detail="Записът не е намерен")
+    fields, errors = parse_record_form(kind, date_, odometer, description, cost, workshop)
+    if errors:
+        return service_page(request, car, form=errors.pop("_form"), errors=errors, editing=record,
+                            status_code=422)
+    db.update_record(car_id, record_id, **fields)
+    sync_car_from_record(car, fields)
+    return RedirectResponse(f"/cars/{car_id}/service?saved=1", status_code=303)
+
+
+@app.post("/cars/{car_id}/service/{record_id}/delete")
+def delete_record(car_id: int, record_id: int):
+    get_car_or_404(car_id)
+    db.delete_record(car_id, record_id)
+    return RedirectResponse(f"/cars/{car_id}/service", status_code=303)
+
+
+@app.get("/export-service.csv")
+def export_service_csv():
+    buffer = io.StringIO()
+    writer = csv.writer(buffer)
+    writer.writerow(["car", "license_plate", "type", "date", "odometer", "description", "cost_eur", "workshop"])
+    for r in db.list_all_records():
+        writer.writerow([
+            r["car_name"], r["car_plate"] or "", "service" if r["kind"] == "service" else "repair",
+            r["date"], "" if r["odometer"] is None else r["odometer"], r["description"],
+            "" if r["cost"] is None else f"{r['cost']:.2f}", r["workshop"] or "",
+        ])
+    filename = f"service-history-{date.today().isoformat()}.csv"
     return Response(
         "\ufeff" + buffer.getvalue(),
         media_type="text/csv; charset=utf-8",
