@@ -1,5 +1,6 @@
 import csv
 import io
+import json
 from contextlib import asynccontextmanager
 from datetime import date
 from pathlib import Path
@@ -10,6 +11,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 from . import db
+from . import importer
 from .photos import PhotoError, delete_photo, photo_path, save_photo
 from .reminders import (
     build_ics,
@@ -466,7 +468,8 @@ def sync_car_from_record(car: dict, fields: dict) -> None:
 
 
 def service_page(request: Request, car: dict, form: dict | None = None, errors: dict | None = None,
-                 editing: dict | None = None, saved: bool = False, status_code: int = 200):
+                 editing: dict | None = None, saved: bool = False, imported: dict | None = None,
+                 status_code: int = 200):
     records = db.list_records(car["id"])  # newest first
     total = sum(r["cost"] or 0 for r in records)
     years: list[dict] = []
@@ -481,13 +484,14 @@ def service_page(request: Request, car: dict, form: dict | None = None, errors: 
     return render(
         request, "service.html", status_code=status_code,
         active=f"service-{car['id']}", car=car, records=records, years=years, total=total,
-        form=form or default_form, errors=errors or {}, editing=editing, saved=saved,
+        form=form or default_form, errors=errors or {}, editing=editing, saved=saved, imported=imported,
     )
 
 
 @app.get("/cars/{car_id}/service")
-def service_log(request: Request, car_id: int, saved: int = 0):
-    return service_page(request, get_car_or_404(car_id), saved=bool(saved))
+def service_log(request: Request, car_id: int, saved: int = 0, imported: int | None = None, duplicates: int = 0):
+    result = {"count": imported, "duplicates": duplicates} if imported is not None else None
+    return service_page(request, get_car_or_404(car_id), saved=bool(saved), imported=result)
 
 
 @app.post("/cars/{car_id}/service")
@@ -503,6 +507,84 @@ def add_record(
     db.create_record(car_id, **fields)
     sync_car_from_record(car, fields)
     return RedirectResponse(f"/cars/{car_id}/service?saved=1", status_code=303)
+
+
+@app.get("/cars/{car_id}/service/import")
+def import_page(request: Request, car_id: int):
+    car = get_car_or_404(car_id)
+    return render(request, "import.html", active=f"service-{car_id}", car=car, step="upload", errors={})
+
+
+@app.post("/cars/{car_id}/service/import")
+def import_upload(request: Request, car_id: int, file: UploadFile | None = File(None)):
+    car = get_car_or_404(car_id)
+    try:
+        rows = importer.read_rows(file.filename if file else "", read_upload(file))
+    except importer.SheetError as exc:
+        return render(request, "import.html", active=f"service-{car_id}", car=car, step="upload",
+                      errors={"file": str(exc)}, status_code=422)
+    return import_mapping_page(request, car, rows, importer.guess_mapping(rows[0]), "service", "eur",
+                               filename=file.filename)
+
+
+def import_mapping_page(request: Request, car: dict, rows: list[list[str]], mapping: dict, default_kind: str,
+                        currency: str, filename: str = "", error: str = "", status_code: int = 200):
+    records, problems = importer.build_records(rows, mapping, default_kind, currency)
+    return render(
+        request, "import.html", status_code=status_code, active=f"service-{car['id']}", car=car,
+        step="map", rows=rows, rows_json=json.dumps(rows, ensure_ascii=False), headers=rows[0],
+        mapping=mapping, fields=importer.FIELDS, default_kind=default_kind, currency=currency,
+        preview=records[:10], record_count=len(records), problems=problems, filename=filename,
+        error=error, errors={},
+    )
+
+
+@app.post("/cars/{car_id}/service/import/confirm")
+async def import_confirm(request: Request, car_id: int):
+    car = get_car_or_404(car_id)
+    form = await request.form()
+    try:
+        rows = json.loads(form.get("rows_json") or "[]")
+        assert isinstance(rows, list) and all(isinstance(r, list) for r in rows) and len(rows) >= 2
+        rows = [[str(c) for c in r] for r in rows][: importer.MAX_ROWS + 1]
+    except (ValueError, AssertionError):
+        return RedirectResponse(f"/cars/{car_id}/service/import", status_code=303)
+
+    mapping: dict[str, int | None] = {}
+    for field in importer.FIELDS:
+        value = form.get(f"col_{field}", "")
+        mapping[field] = int(value) if str(value).isdigit() and int(value) < len(rows[0]) else None
+    default_kind = form.get("default_kind") if form.get("default_kind") in ("service", "repair") else "service"
+    currency = form.get("currency") if form.get("currency") in ("eur", "bgn") else "eur"
+
+    if form.get("action") != "import":  # "Обнови прегледа": re-render with the new choices
+        return import_mapping_page(request, car, rows, mapping, default_kind, currency,
+                                   filename=form.get("filename", ""))
+    if mapping["date"] is None:
+        return import_mapping_page(request, car, rows, mapping, default_kind, currency,
+                                   filename=form.get("filename", ""),
+                                   error="Изберете коя колона съдържа датата.", status_code=422)
+
+    records, _ = importer.build_records(rows, mapping, default_kind, currency)
+    existing = {(r["date"], r["description"], r["cost"]) for r in db.list_records(car_id)}
+    imported = skipped = 0
+    for rec in records:
+        key = (rec["date"], rec["description"], rec["cost"])
+        if key in existing:
+            skipped += 1
+            continue
+        existing.add(key)
+        db.create_record(car_id, **rec)
+        sync_car_from_record(db.get_car(car_id), rec)
+        imported += 1
+    return RedirectResponse(f"/cars/{car_id}/service?imported={imported}&duplicates={skipped}", status_code=303)
+
+
+@app.get("/service-template.csv")
+def service_template():
+    sample = "Дата;Вид;Километраж;Какво е направено;Цена;Сервиз\r\n15-03-2026;Обслужване;125000;Смяна на масло и филтри;120,50;Сервиз Иванов\r\n"
+    return Response("\ufeff" + sample, media_type="text/csv; charset=utf-8",
+                    headers={"Content-Disposition": 'attachment; filename="service-import-template.csv"'})
 
 
 @app.get("/cars/{car_id}/service/{record_id}")

@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+{% block title %}Импорт на записи · {{ car.name }}{% endblock %}
+{% block content %}
+{% include "_car_head.html" %}
+
+{% if step == "upload" %}
+<form method="post" action="/cars/{{ car.id }}/service/import" enctype="multipart/form-data" class="card form">
+  <h2>Импорт на записи от Excel или CSV</h2>
+  <p class="muted">
+    Качете таблица с вашите разходи (.xlsx или .csv). Първият ред трябва да съдържа заглавията на колоните,
+    например „Дата“, „Километраж“, „Описание“, „Цена“. На следващата стъпка ще изберете коя колона какво е
+    и ще видите преглед преди записване.
+  </p>
+  <div class="field">
+    <span>Файл <em class="req">*</em></span>
+    <div class="photo-form">
+      <label class="btn file-btn"><input name="file" type="file" accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required><span>Избери файл</span></label>
+      <span class="file-name muted">Няма избран файл</span>
+    </div>
+    {% if errors.file %}<small class="error">{{ errors.file }}</small>{% endif %}
+  </div>
+  <p class="muted small">Нямате готова таблица? <a href="/service-template.csv" hx-boost="false" download>Изтеглете примерен шаблон</a>, попълнете го в Excel и го качете.</p>
+  <div class="actions">
+    <button type="submit" class="btn btn-primary">Продължи</button>
+    <a href="/cars/{{ car.id }}/service" class="btn">Отказ</a>
+  </div>
+</form>
+
+{% else %}
+<form method="post" action="/cars/{{ car.id }}/service/import/confirm" class="card form">
+  <h2>Изберете колоните</h2>
+  <p class="muted">Файл: <strong>{{ filename }}</strong> · {{ rows | length - 1 }} реда с данни. Проверете дали колоните са разпознати правилно.</p>
+  {% if error %}<div class="flash flash-error">{{ error }}</div>{% endif %}
+  <input type="hidden" name="rows_json" value="{{ rows_json }}">
+  <input type="hidden" name="filename" value="{{ filename }}">
+
+  <div class="grid-3">
+    {% for key, label in fields.items() %}
+    <label>
+      <span>{{ label }}{% if key == 'date' %} <em class="req">*</em>{% endif %}</span>
+      <select name="col_{{ key }}">
+        <option value="">— няма —</option>
+        {% for h in headers %}
+        <option value="{{ loop.index0 }}" {% if mapping[key] == loop.index0 %}selected{% endif %}>{{ h or ('Колона ' ~ loop.index) }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    {% endfor %}
+  </div>
+
+  <div class="grid-2">
+    <div class="field">
+      <span>Вид, когато не е посочен</span>
+      <div class="segmented" role="radiogroup" aria-label="Вид по подразбиране">
+        <label><input type="radio" name="default_kind" value="service" {% if default_kind != 'repair' %}checked{% endif %}><span>Обслужване</span></label>
+        <label><input type="radio" name="default_kind" value="repair" {% if default_kind == 'repair' %}checked{% endif %}><span>Ремонт</span></label>
+      </div>
+    </div>
+    <div class="field">
+      <span>Сумите в таблицата са в</span>
+      <div class="segmented" role="radiogroup" aria-label="Валута">
+        <label><input type="radio" name="currency" value="eur" {% if currency != 'bgn' %}checked{% endif %}><span>Евро (€)</span></label>
+        <label><input type="radio" name="currency" value="bgn" {% if currency == 'bgn' %}checked{% endif %}><span>Лева (лв.)</span></label>
+      </div>
+      <small class="muted">Сумите в лева се превръщат в евро по фиксирания курс 1,95583.</small>
+    </div>
+  </div>
+
+  <div class="actions">
+    <button type="submit" name="action" value="preview" class="btn">Обнови прегледа</button>
+  </div>
+
+  <h2>Преглед {% if record_count > preview | length %}<span class="muted small">(първите {{ preview | length }} от {{ record_count }})</span>{% endif %}</h2>
+  {% if problems %}
+  <ul class="problems">
+    {% for p in problems[:10] %}<li>{{ p }}</li>{% endfor %}
+    {% if problems | length > 10 %}<li>… и още {{ problems | length - 10 }}.</li>{% endif %}
+  </ul>
+  {% endif %}
+  {% if preview %}
+  <div class="table-wrap">
+    <table class="records">
+      <thead><tr><th>Дата</th><th>Вид</th><th>Километраж</th><th>Какво е направено</th><th>Сервиз</th><th class="num">Цена</th></tr></thead>
+      <tbody>
+        {% for r in preview %}
+        <tr>
+          <td class="nowrap">{{ r.date | fdate }}</td>
+          <td><span class="pill {{ 'ok' if r.kind == 'service' else 'expired' }}">{{ RECORD_KINDS[r.kind] }}</span></td>
+          <td class="nowrap">{{ r.odometer | km }}</td>
+          <td class="desc">{{ r.description }}</td>
+          <td>{{ r.workshop or '—' }}</td>
+          <td class="num nowrap">{{ r.cost | money }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="muted">Няма редове за импортиране с тези настройки. Проверете колоната за дата.</p>
+  {% endif %}
+
+  <p class="muted small">Записи, които вече съществуват (същата дата, описание и цена), ще бъдат пропуснати.</p>
+  <div class="actions">
+    <button type="submit" name="action" value="import" class="btn btn-primary" {% if not record_count %}disabled{% endif %}>Импортирай {{ record_count }} {{ 'запис' if record_count == 1 else 'записа' }}</button>
+    <a href="/cars/{{ car.id }}/service/import" class="btn">Друг файл</a>
+  </div>
+</form>
+{% endif %}
+{% endblock %}

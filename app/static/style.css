@@ -242,3 +242,6 @@ input[inputmode="decimal"] { font: inherit; }
 .records tbody.year-group tr:last-child td { border-bottom: 1px solid var(--border); }
 .records tbody.year-group:last-child tr:last-child td { border-bottom: 0; }
 .segmented input[value="repair"]:checked + span { background: var(--danger); color: #fff; }
+select { font: inherit; padding: .5rem .6rem; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); color: var(--text); width: 100%; }
+.import-btn { margin-left: .5rem; vertical-align: middle; }
+.problems { margin: 0 0 1rem; padding-left: 1.2rem; color: var(--soon-fg); font-size: .9rem; }

@@ -23,6 +23,9 @@ It runs as a single Docker container and keeps all data in one SQLite file in `/
 - **Service/repair log ("Обслужване/Ремонт")**: a subpage under each car to record services and repairs
   (date, odometer, what was done, cost in €, workshop) with a running total. Adding a service moves the car's
   "last maintenance" date forward and updates the odometer if the reading is higher.
+- **Import from Excel/CSV**: on the Обслужване/Ремонт page, "Импорт от Excel/CSV" takes an .xlsx or .csv
+  expense sheet, guesses which column is the date, km, description, cost, workshop and type, shows a preview,
+  converts leva to euro if needed, and skips records that are already there.
 - **Settings**: light/dark theme, maintenance interval, and **Export to CSV** (cars, and the service/repair history).
 - **Language**: the interface is in Bulgarian.
 - **Installable (PWA)**: on your phone, use "Add to Home Screen" to get an app icon.

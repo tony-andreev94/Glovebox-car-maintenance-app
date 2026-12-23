@@ -292,3 +292,71 @@ def test_service_history_grouped_by_year(client):
     assert page.index(">2026 <") < page.index(">2025 <")  # newest year first
     assert "320,50 €" in page and "100,00 €" in page and "420,50 €" in page
     assert 'class="pill expired">Ремонт' in page
+
+
+def make_xlsx(rows):
+    from openpyxl import Workbook
+    wb = Workbook()
+    for r in rows:
+        wb.active.append(r)
+    buf = io.BytesIO()
+    wb.save(buf)
+    return buf.getvalue()
+
+
+def test_import_xlsx_with_mapping_preview_and_leva(client):
+    from datetime import datetime
+    from app import db
+    car_id = add_car(client)
+    data = make_xlsx([
+        ["Дата", "Пробег", "Описание", "Сума (лв)", "Сервиз", "Тип"],
+        [datetime(2024, 5, 10), 150000, "Смяна на масло", 195.583, "Сервиз А", "обслужване"],
+        [datetime(2025, 2, 1), 160000, "Ремонт съединител", "1 955,83", None, "ремонт"],
+        [None, None, "ред без дата", 10, None, None],
+    ])
+    r = client.post(f"/cars/{car_id}/service/import",
+                    files={"file": ("razhodi.xlsx", data,
+                                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")})
+    assert r.status_code == 200
+    page = r.text
+    assert "Импортирай 2 записа" in page and "Ред 4" in page  # row without date reported
+    # Headers were matched automatically.
+    assert '<option value="0" selected>Дата' in page and '<option value="3" selected>Сума (лв)' in page
+
+    import re, html
+    rows_json = html.unescape(re.search(r'name="rows_json" value="([^"]*)"', page).group(1))
+    form = {"rows_json": rows_json, "filename": "razhodi.xlsx", "col_date": "0", "col_odometer": "1",
+            "col_description": "2", "col_cost": "3", "col_workshop": "4", "col_kind": "5",
+            "default_kind": "service", "currency": "bgn", "action": "import"}
+    r = client.post(f"/cars/{car_id}/service/import/confirm", data=form, follow_redirects=False)
+    assert r.status_code == 303 and "imported=2" in r.headers["location"]
+    recs = sorted(db.list_records(car_id), key=lambda x: x["date"])
+    assert [(x["date"], x["kind"], x["odometer"], x["cost"]) for x in recs] == [
+        ("2024-05-10", "service", 150000, 100.0), ("2025-02-01", "repair", 160000, 1000.0)]
+    assert db.get_car(car_id)["last_maintenance"] == "2024-05-10"
+
+    # Importing the same file again skips duplicates.
+    r = client.post(f"/cars/{car_id}/service/import/confirm", data=form, follow_redirects=False)
+    assert "imported=0&duplicates=2" in r.headers["location"]
+    assert "Пропуснати като дублирани: 2" in client.get(r.headers["location"]).text
+
+
+def test_import_csv_semicolon_cp1251_and_errors(client):
+    from app import db
+    car_id = add_car(client)
+    csv_bytes = "Дата;Какво е направено;Цена\r\n15.03.2026;Гуми;300,00\r\n".encode("cp1251")
+    r = client.post(f"/cars/{car_id}/service/import", files={"file": ("a.csv", csv_bytes, "text/csv")})
+    assert "Гуми" in r.text and "300,00 €" in r.text
+
+    r = client.post(f"/cars/{car_id}/service/import", files={"file": ("old.xls", b"\xd0\xcf\x11\xe0", "x")})
+    assert r.status_code == 422 and ".xls" in r.text
+    r = client.post(f"/cars/{car_id}/service/import", files={"file": ("e.csv", b"only header\n", "text/csv")})
+    assert r.status_code == 422
+
+    # Without a date column nothing is imported.
+    import json
+    r = client.post(f"/cars/{car_id}/service/import/confirm", data={
+        "rows_json": json.dumps([["a", "b"], ["1", "2"]]), "col_date": "", "action": "import"})
+    assert r.status_code == 422 and "датата" in r.text
+    assert db.list_records(car_id) == []
+    assert client.get("/service-template.csv").status_code == 200

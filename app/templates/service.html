@@ -4,6 +4,7 @@
 {% include "_car_head.html" %}
 
 {% if saved %}<div class="flash">Запазено.</div>{% endif %}
+{% if imported %}<div class="flash">Импортирани записи: {{ imported.count }}.{% if imported.duplicates %} Пропуснати като дублирани: {{ imported.duplicates }}.{% endif %}</div>{% endif %}
 
 <form method="post" action="/cars/{{ car.id }}/service{% if editing %}/{{ editing.id }}{% endif %}" class="card form">
   <h2>{{ 'Редактирай запис' if editing else 'Нов запис' }}</h2>
@@ -51,11 +52,11 @@
 
 <section class="card">
   <div class="history-head">
-    <h2>История</h2>
+    <h2>История <a href="/cars/{{ car.id }}/service/import" class="btn btn-small import-btn">Импорт от Excel/CSV</a></h2>
     {% if records %}<span class="muted">{{ records | length }} {{ 'запис' if records | length == 1 else 'записа' }} · общо за всички години {{ total | money }}</span>{% endif %}
   </div>
   {% if not records %}
-    <p class="muted">Все още няма записи за обслужване или ремонт.</p>
+    <p class="muted">Все още няма записи за обслужване или ремонт. Добавете запис отгоре или <a href="/cars/{{ car.id }}/service/import">импортирайте таблица от Excel/CSV</a>.</p>
   {% else %}
   <div class="table-wrap">
     <table class="records">
