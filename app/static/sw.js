@@ -1,7 +1,7 @@
 // Minimal service worker: lets the app be installed to the home screen and
 // caches static assets. Pages and data always come from the server.
-const CACHE = "car-maintenance-v3";
-const ASSETS = ["/static/style.css", "/static/app.js", "/static/htmx.min.js", "/static/flatpickr.min.js", "/static/flatpickr-bg.js", "/static/flatpickr.min.css", "/static/icon.svg"];
+const CACHE = "car-maintenance-v4";
+const ASSETS = ["/static/style.css", "/static/app.js", "/static/htmx.min.js", "/static/flatpickr.min.js", "/static/flatpickr-bg.js", "/static/flatpickr.min.css", "/static/icon.svg", "/static/logo.svg", "/static/logo-dark.svg", "/static/favicon.svg"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(ASSETS)));

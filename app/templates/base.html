@@ -3,12 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}Car Maintenance{% endblock %} · Car Maintenance</title>
-  <meta name="theme-color" content="{{ '#14161a' if settings.theme == 'dark' else '#2563eb' }}">
+  <title>{% block title %}Glovebox{% endblock %} · Glovebox</title>
+  <meta name="theme-color" content="{{ '#14161a' if settings.theme == 'dark' else '#1447E6' }}">
   <meta name="htmx-config" content='{"responseHandling":[{"code":"204","swap":false},{"code":"[23]..","swap":true},{"code":"422","swap":true},{"code":"[45]..","swap":false,"error":true}]}'>
   <link rel="manifest" href="/manifest.webmanifest">
-  <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
-  <link rel="apple-touch-icon" href="/static/icon-192.png">
+  <link rel="icon" href="/static/favicon.ico" sizes="any">
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="/static/favicon-32.png" type="image/png" sizes="32x32">
+  <link rel="apple-touch-icon" href="/static/apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <link rel="stylesheet" href="/static/flatpickr.min.css">
   {% if settings.theme == 'dark' %}<link rel="stylesheet" href="/static/flatpickr-dark.css">{% endif %}
@@ -21,10 +23,10 @@
 <body hx-boost="true">
   <div class="layout">
     <aside class="sidebar">
-      <div class="brand">
-        <img src="/static/icon.svg" alt="" width="28" height="28">
-        <span>Car Maintenance</span>
-      </div>
+      <a href="/fleet" class="brand" aria-label="Glovebox">
+        <img src="/static/logo.svg" alt="Glovebox" class="logo logo-light">
+        <img src="/static/logo-dark.svg" alt="Glovebox" class="logo logo-dark">
+      </a>
       <a href="/cars/new" class="btn btn-primary add-car {% if active == 'add' %}active{% endif %}">+ Добави автомобил</a>
       <nav>
         <a href="/fleet" class="nav-item {% if active == 'fleet' %}active{% endif %}">Автопарк</a>
