@@ -360,3 +360,12 @@ def test_import_csv_semicolon_cp1251_and_errors(client):
     assert r.status_code == 422 and "датата" in r.text
     assert db.list_records(car_id) == []
     assert client.get("/service-template.csv").status_code == 200
+
+
+def test_theme_switch_saves_immediately(client):
+    r = client.post("/settings/theme", data={"theme": "dark"})
+    assert r.status_code == 204
+    page = client.get("/settings").text
+    assert 'data-theme="dark"' in page
+    assert 'name="theme" value="dark" checked' in page
+    assert client.post("/settings/theme", data={"theme": "pink"}).status_code == 400

@@ -4,14 +4,15 @@
 <h1>Настройки</h1>
 {% if saved %}<div class="flash">Настройките са запазени.</div>{% endif %}
 
-<form method="post" action="/settings" class="card form" hx-boost="false">
+<form method="post" action="/settings" class="card form" hx-boost="false" autocomplete="off">
   <h2>Изглед</h2>
   <div class="field">
     <span>Тема</span>
-    <div class="segmented" role="radiogroup" aria-label="Тема">
+    <div class="segmented" role="radiogroup" aria-label="Тема" data-theme-switch>
       <label><input type="radio" name="theme" value="light" {% if settings.theme != 'dark' %}checked{% endif %}><span>Светла</span></label>
       <label><input type="radio" name="theme" value="dark" {% if settings.theme == 'dark' %}checked{% endif %}><span>Тъмна</span></label>
     </div>
+    <small class="muted">Темата се прилага и запазва веднага.</small>
   </div>
 
   <h2>Обслужване</h2>

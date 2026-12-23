@@ -379,6 +379,15 @@ def save_settings(theme: str = Form("light"), maintenance_interval_months: str =
     return RedirectResponse("/settings?saved=1", status_code=303)
 
 
+@app.post("/settings/theme")
+def save_theme(theme: str = Form("")):
+    """Called by the theme switch, so the choice is stored right away."""
+    if theme not in ("light", "dark"):
+        raise HTTPException(status_code=400)
+    db.set_setting("theme", theme)
+    return Response(status_code=204)
+
+
 @app.get("/export.csv")
 def export_csv():
     months = interval_months()

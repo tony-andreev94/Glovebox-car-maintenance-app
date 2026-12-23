@@ -41,12 +41,35 @@ document.addEventListener("change", (event) => {
     if (label) label.textContent = el.files.length ? el.files[0].name : "Няма избран файл";
   }
 
-  // Theme: preview immediately; "Save settings" stores it.
-  if (el.name === "theme") {
-    document.documentElement.dataset.theme = el.value;
-  }
+  // Theme: apply and save right away, so it sticks on every page.
+  if (el.name === "theme") applyTheme(el.value, true);
 });
 
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(() => {}));
 }
+
+function applyTheme(theme, save) {
+  document.documentElement.dataset.theme = theme;
+  const dark = document.getElementById("flatpickr-dark");
+  if (dark) dark.disabled = theme !== "dark";
+  const color = document.getElementById("theme-color");
+  if (color) color.content = theme === "dark" ? "#14161a" : "#1447E6";
+  if (save) {
+    fetch("/settings/theme", { method: "POST", body: new URLSearchParams({ theme }) }).catch(() => {});
+  }
+}
+
+// Keep the Settings switch in step with the theme actually shown (e.g. after
+// the browser restores a page from its back/forward cache).
+function syncThemeSwitch(root) {
+  const current = document.documentElement.dataset.theme;
+  root.querySelectorAll('input[name="theme"]').forEach((input) => {
+    input.checked = input.value === current;
+  });
+}
+document.addEventListener("DOMContentLoaded", () => {
+  syncThemeSwitch(document);
+  if (window.htmx) htmx.onLoad((el) => syncThemeSwitch(el));
+});
+window.addEventListener("pageshow", () => syncThemeSwitch(document));
