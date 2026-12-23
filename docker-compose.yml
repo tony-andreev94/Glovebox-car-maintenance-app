@@ -2,7 +2,7 @@ services:
   car-maintenance:
     build: .
     # After the image is published to GitHub, you can use this instead of "build":
-    # image: ghcr.io/tony-andreev94/car-maintenance:latest
+    # image: ghcr.io/tony-andreev94/glovebox-car-maintenance-app:latest
     container_name: car-maintenance
     ports:
       - "8000:8000"

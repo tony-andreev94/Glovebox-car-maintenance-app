@@ -70,13 +70,13 @@ docker run -d --name car-maintenance -p 8000:8000 -v "$(pwd)/data:/data" car-mai
 ## unRAID
 
 Once the code is on GitHub, the included workflow (`.github/workflows/docker-publish.yml`) builds the image
-and publishes it to `ghcr.io/tony-andreev94/car-maintenance:latest` on every push to `main`.
+and publishes it to `ghcr.io/tony-andreev94/glovebox-car-maintenance-app:latest` on every push to `main`.
 
 In unRAID: **Docker → Add Container** and set
 
 | Field | Value |
 |---|---|
-| Repository | `ghcr.io/tony-andreev94/car-maintenance:latest` |
+| Repository | `ghcr.io/tony-andreev94/glovebox-car-maintenance-app:latest` |
 | Network type | `bridge` |
 | Port | container `8000` → host e.g. `8000` |
 | Path | container `/data` → host `/mnt/user/appdata/car-maintenance` |
