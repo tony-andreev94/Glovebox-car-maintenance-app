@@ -29,6 +29,10 @@
     {% set mnt = date_status(next_maintenance) %}
     <strong>{{ next_maintenance | fdate }}</strong>
     {% if mnt %}<span class="pill {{ mnt.status }}">{{ mnt.text }}</span>{% endif %}
+    {% if km_status %}
+    <strong class="stat-second">или при {{ km_status.due | km }}</strong>
+    <span class="pill {{ km_status.status }}">{{ km_status.text }}</span>
+    {% endif %}
   </div>
 </div>
 
@@ -45,7 +49,13 @@
       <span>Последно обслужване</span>
       <input name="last_maintenance" type="text" class="datepicker" autocomplete="off" placeholder="ДД-ММ-ГГГГ" value="{{ car.last_maintenance | dval }}">
       {% if errors.last_maintenance %}<small class="error">{{ errors.last_maintenance }}</small>{% endif %}
-      <small class="muted">Следващото е след {{ interval_months }} месеца (променя се в Настройки).</small>
+      <small class="muted">Следващото е след {{ interval_months }} месеца или {{ interval_km | km }} (променя се в Настройки).</small>
+    </label>
+    <label>
+      <span>Километраж при последното обслужване</span>
+      <input name="last_maintenance_odometer" type="number" min="0" step="1" inputmode="numeric"
+             value="{{ car.last_maintenance_odometer if car.last_maintenance_odometer is not none else '' }}" placeholder="напр. 120000">
+      {% if errors.last_maintenance_odometer %}<small class="error">{{ errors.last_maintenance_odometer }}</small>{% endif %}
     </label>
     <label>
       <span>Застраховка валидна до</span>

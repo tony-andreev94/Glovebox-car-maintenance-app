@@ -240,3 +240,44 @@ def test_sidebar_has_service_subpage_and_delete_car_removes_records(client):
     client.post(f"/cars/{car_id}/delete")
     from app import db
     assert db.list_all_records() == []
+
+
+def test_km_interval_default_setting_and_status(client):
+    from app import db
+    assert db.get_settings()["maintenance_interval_km"] == "10000"
+
+    car_id = add_car(client)
+    client.post(f"/cars/{car_id}", data={"name": "Family car", "odometer": "129500",
+                                         "last_maintenance": "15-03-2026", "last_maintenance_odometer": "120000",
+                                         "insurance_valid_until": "10-01-2027", "has_vignette": "no"})
+    page = client.get(f"/cars/{car_id}").text
+    assert "или при 130 000 км" in page and "остават 500 км" in page
+    assert 'class="pill soon">остават 500 км' in client.get("/fleet").text
+
+    client.post("/settings", data={"theme": "light", "maintenance_interval_months": "12",
+                                   "maintenance_interval_km": "15000"})
+    assert "остават 5 500 км" in client.get(f"/cars/{car_id}").text
+    assert "135000" in client.get(f"/cars/{car_id}/reminders.ics").text
+
+    # Empty field falls back to the default.
+    client.post("/settings", data={"theme": "light", "maintenance_interval_months": "12",
+                                   "maintenance_interval_km": ""})
+    assert db.get_settings()["maintenance_interval_km"] == "10000"
+
+    client.post(f"/cars/{car_id}", data={"name": "Family car", "odometer": "131000",
+                                         "last_maintenance_odometer": "120000", "has_vignette": "no"})
+    assert "просрочено с 1 000 км" in client.get(f"/cars/{car_id}").text
+
+
+def test_service_record_sets_last_maintenance_km(client):
+    from app import db
+    car_id = add_car(client)
+    client.post(f"/cars/{car_id}/service", data={"kind": "service", "date": "10-06-2026", "odometer": "110000",
+                                                  "description": "Масло"})
+    car = db.get_car(car_id)
+    assert car["last_maintenance_odometer"] == 110000 and car["last_maintenance"] == "2026-06-10"
+    # A repair does not count as maintenance.
+    client.post(f"/cars/{car_id}/service", data={"kind": "repair", "date": "10-07-2026", "odometer": "112000",
+                                                  "description": "Гума"})
+    car = db.get_car(car_id)
+    assert car["last_maintenance_odometer"] == 110000 and car["odometer"] == 112000

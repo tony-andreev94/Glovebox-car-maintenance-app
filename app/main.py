@@ -16,6 +16,7 @@ from .reminders import (
     build_reminders,
     google_calendar_url,
     next_maintenance,
+    next_maintenance_km,
     parse_date,
     reminders_ready,
     show_date,
@@ -104,6 +105,41 @@ def clean(value: str | None) -> str | None:
     return value or None
 
 
+KM_SOON = 1000
+
+
+def interval_km() -> int:
+    try:
+        return max(1, int(db.get_settings()["maintenance_interval_km"]))
+    except (KeyError, ValueError):
+        return 10000
+
+
+def km_status(car: dict, km: int) -> dict | None:
+    """Kilometres left until the next maintenance, coloured like the date badges."""
+    due = next_maintenance_km(car, km)
+    if due is None:
+        return None
+    current = car.get("odometer")
+    if current is None:
+        return {"due": due, "status": "ok", "text": f"при {format_km(due)}"}
+    left = due - current
+    if left < 0:
+        return {"due": due, "status": "expired", "text": f"просрочено с {format_km(-left)}"}
+    return {"due": due, "status": "soon" if left <= KM_SOON else "ok", "text": f"остават {format_km(left)}"}
+
+
+def parse_km(raw: str | None) -> int | None:
+    """Parse a kilometre value like "125 000". Raises ValueError for anything else."""
+    value = clean(raw)
+    if value is None:
+        return None
+    number = int(value.replace(" ", "").replace(",", "").replace(".", ""))
+    if number < 0:
+        raise ValueError
+    return number
+
+
 def interval_months() -> int:
     try:
         return max(1, int(db.get_settings()["maintenance_interval_months"]))
@@ -129,8 +165,10 @@ def index():
 def fleet(request: Request):
     months = interval_months()
     cars = db.list_cars()
+    km = interval_km()
     for car in cars:
         car["next_maintenance"] = next_maintenance(car, months)
+        car["km_status"] = km_status(car, km)
     return render(request, "fleet.html", active="fleet", fleet=cars)
 
 
@@ -176,7 +214,8 @@ MAX_READ = 25 * 1024 * 1024 + 1
 def car_page(request: Request, car: dict, errors: dict | None = None, saved: bool = False,
              created: bool = False, status_code: int = 200):
     months = interval_months()
-    reminders = build_reminders(car, months)
+    km = interval_km()
+    reminders = build_reminders(car, months, km)
     return render(
         request,
         "car.html",
@@ -188,6 +227,8 @@ def car_page(request: Request, car: dict, errors: dict | None = None, saved: boo
         created=created,
         next_maintenance=next_maintenance(car, months),
         interval_months=months,
+        interval_km=km,
+        km_status=km_status(car, km),
         ready=reminders_ready(car),
         reminders=[{"r": r, "google": google_calendar_url(r)} for r in reminders],
     )
@@ -208,6 +249,7 @@ def update_car(
     license_plate: str = Form(""),
     odometer: str = Form(""),
     last_maintenance: str = Form(""),
+    last_maintenance_odometer: str = Form(""),
     insurance_valid_until: str = Form(""),
     has_vignette: str = Form("no"),
     vignette_valid_until: str = Form(""),
@@ -228,15 +270,11 @@ def update_car(
         errors["name"] = "Името на автомобила е задължително."
 
     odo = clean(odometer)
-    if odo is None:
-        fields["odometer"] = None
-    else:
+    for key, raw in (("odometer", odometer), ("last_maintenance_odometer", last_maintenance_odometer)):
         try:
-            fields["odometer"] = int(odo.replace(" ", "").replace(",", ""))
-            if fields["odometer"] < 0:
-                raise ValueError
+            fields[key] = parse_km(raw)
         except ValueError:
-            errors["odometer"] = "Километражът трябва да е цяло число (0 или повече)."
+            errors[key] = "Километражът трябва да е цяло число (0 или повече)."
 
     for key, raw in (
         ("last_maintenance", last_maintenance),
@@ -253,7 +291,8 @@ def update_car(
 
     if errors:
         # Show what the user typed, alongside the errors.
-        draft = {**car, **fields, "odometer": odo}
+        draft = {**car, **fields, "odometer": odo,
+                 "last_maintenance_odometer": clean(last_maintenance_odometer)}
         return car_page(request, draft, errors=errors, status_code=422)
 
     db.update_car(car_id, **fields)
@@ -302,7 +341,7 @@ def delete_car(car_id: int):
 @app.get("/cars/{car_id}/reminders.ics")
 def car_ics(car_id: int):
     car = get_car_or_404(car_id)
-    reminders = build_reminders(car, interval_months())
+    reminders = build_reminders(car, interval_months(), interval_km())
     if not reminders:
         raise HTTPException(status_code=404, detail="Все още няма дати за напомняне")
     safe_name = "".join(c if c.isalnum() else "-" for c in car["name"]).strip("-") or "car"
@@ -319,7 +358,8 @@ def settings_page(request: Request, saved: int = 0):
 
 
 @app.post("/settings")
-def save_settings(theme: str = Form("light"), maintenance_interval_months: str = Form("12")):
+def save_settings(theme: str = Form("light"), maintenance_interval_months: str = Form("12"),
+                  maintenance_interval_km: str = Form("")):
     if theme in ("light", "dark"):
         db.set_setting("theme", theme)
     try:
@@ -328,17 +368,25 @@ def save_settings(theme: str = Form("light"), maintenance_interval_months: str =
             db.set_setting("maintenance_interval_months", str(months))
     except ValueError:
         pass
+    try:
+        km = parse_km(maintenance_interval_km)
+        # Left empty: back to the default of 10 000 km.
+        db.set_setting("maintenance_interval_km", str(km if km and km <= 1_000_000 else 10000))
+    except ValueError:
+        pass
     return RedirectResponse("/settings?saved=1", status_code=303)
 
 
 @app.get("/export.csv")
 def export_csv():
     months = interval_months()
+    km = interval_km()
     buffer = io.StringIO()
     writer = csv.writer(buffer)
     writer.writerow([
         "id", "name", "make", "model", "license_plate", "odometer",
-        "last_maintenance", "next_maintenance", "insurance_valid_until",
+        "last_maintenance", "last_maintenance_odometer", "next_maintenance", "next_maintenance_km",
+        "insurance_valid_until",
         "vignette", "vignette_valid_until", "created_at",
     ])
     for car in db.list_cars():
@@ -346,7 +394,10 @@ def export_csv():
         writer.writerow([
             car["id"], car["name"], car["make"] or "", car["model"] or "", car["license_plate"] or "",
             "" if car["odometer"] is None else car["odometer"],
-            car["last_maintenance"] or "", nxt.isoformat() if nxt else "",
+            car["last_maintenance"] or "",
+            "" if car["last_maintenance_odometer"] is None else car["last_maintenance_odometer"],
+            nxt.isoformat() if nxt else "",
+            next_maintenance_km(car, km) or "",
             car["insurance_valid_until"] or "",
             "yes" if car["has_vignette"] else "no", car["vignette_valid_until"] or "",
             car["created_at"],
@@ -402,10 +453,12 @@ def parse_record_form(kind: str, date_: str, odometer: str, description: str, co
 
 
 def sync_car_from_record(car: dict, fields: dict) -> None:
-    """A newer service moves the car's "last maintenance" forward; a higher reading updates the odometer."""
+    """A newer service moves the car's last maintenance (date and km) forward; a higher reading updates the odometer."""
     updates = {}
-    if fields["kind"] == "service" and fields["date"] and fields["date"] > (car.get("last_maintenance") or ""):
+    if fields["kind"] == "service" and fields["date"] and fields["date"] >= (car.get("last_maintenance") or ""):
         updates["last_maintenance"] = fields["date"]
+        if fields["odometer"] is not None:
+            updates["last_maintenance_odometer"] = fields["odometer"]
     if fields["odometer"] is not None and fields["odometer"] > (car.get("odometer") or -1):
         updates["odometer"] = fields["odometer"]
     if updates:

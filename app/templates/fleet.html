@@ -33,7 +33,11 @@
 
       {% set mnt = date_status(car.next_maintenance) %}
       <dt>Обслужване</dt>
-      <dd>{% if mnt %}<span class="pill {{ mnt.status }}">{{ mnt.text }}</span>{% else %}<span class="muted">не е въведено</span>{% endif %}</dd>
+      <dd>
+        {% if mnt %}<span class="pill {{ mnt.status }}">{{ mnt.text }}</span>{% endif %}
+        {% if car.km_status %}<span class="pill {{ car.km_status.status }}">{{ car.km_status.text }}</span>{% endif %}
+        {% if not mnt and not car.km_status %}<span class="muted">не е въведено</span>{% endif %}
+      </dd>
 
       <dt>Километраж</dt>
       <dd>{{ car.odometer | km }}</dd>

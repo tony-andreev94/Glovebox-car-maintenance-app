@@ -231,3 +231,5 @@ input[inputmode="decimal"] { font: inherit; }
 .file-btn { position: relative; }
 .file-btn input { position: absolute; inset: 0; opacity: 0; width: 100%; cursor: pointer; }
 .form .file-btn { flex-direction: row !important; margin: 0 !important; display: inline-block !important; }
+.stat-second { margin-top: .35rem; }
+.mini dd .pill + .pill { margin-left: .25rem; }

@@ -42,7 +42,7 @@
       <input name="workshop" value="{{ form.workshop }}" maxlength="100" placeholder="напр. Сервиз Иванов">
     </label>
   </div>
-  <p class="muted small">Ново обслужване обновява „Последно обслужване“ и километража на автомобила.</p>
+  <p class="muted small">Ново обслужване обновява датата и километража на последното обслужване, както и текущия километраж на автомобила.</p>
   <div class="actions">
     <button type="submit" class="btn btn-primary">{{ 'Запази промените' if editing else 'Добави запис' }}</button>
     {% if editing %}<a href="/cars/{{ car.id }}/service" class="btn">Отказ</a>{% endif %}

@@ -21,6 +21,12 @@
            value="{{ settings.maintenance_interval_months }}">
     <small class="muted">Използва се за изчисляване на следващото обслужване от последното.</small>
   </label>
+  <label>
+    <span>Интервал между обслужванията (км)</span>
+    <input name="maintenance_interval_km" type="number" min="1" max="1000000" step="1"
+           value="{{ settings.maintenance_interval_km }}" placeholder="10000">
+    <small class="muted">Обслужването се дължи при достигане на този пробег след последното, или по-рано по дата. Ако оставите полето празно, се използват 10 000 км.</small>
+  </label>
 
   <div class="actions">
     <button type="submit" class="btn btn-primary">Запази настройките</button>

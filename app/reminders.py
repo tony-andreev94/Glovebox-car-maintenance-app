@@ -54,6 +54,11 @@ def next_maintenance(car: dict, interval_months: int) -> date | None:
     return add_months(last, interval_months) if last else None
 
 
+def next_maintenance_km(car: dict, interval_km: int) -> int | None:
+    last = car.get("last_maintenance_odometer")
+    return last + interval_km if last is not None else None
+
+
 def car_label(car: dict) -> str:
     label = car["name"]
     if car.get("license_plate"):
@@ -70,7 +75,7 @@ def reminders_ready(car: dict) -> bool:
     return True
 
 
-def build_reminders(car: dict, interval_months: int) -> list[Reminder]:
+def build_reminders(car: dict, interval_months: int, interval_km: int | None = None) -> list[Reminder]:
     label = car_label(car)
     reminders: list[Reminder] = []
 
@@ -94,7 +99,10 @@ def build_reminders(car: dict, interval_months: int) -> list[Reminder]:
 
     maintenance = next_maintenance(car, interval_months)
     if maintenance:
+        due_km = next_maintenance_km(car, interval_km) if interval_km else None
         odo = f" Километраж при последната проверка: {car['odometer']} км." if car.get("odometer") is not None else ""
+        if due_km is not None:
+            odo += f" Обслужването се дължи и при {due_km} км, ако стигнете дотам по-рано."
         reminders.append(Reminder(
             "maintenance",
             f"Предстоящо обслужване: {label}",

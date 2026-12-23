@@ -17,7 +17,9 @@ It runs as a single Docker container and keeps all data in one SQLite file in `/
 - **Calendar reminders**: once maintenance, insurance and vignette details are filled in, the car page offers
   - an **"Add to Google Calendar"** link for each date (insurance, vignette, next maintenance), and
   - an **.ics file** for Apple/iOS Calendar (also works with Outlook) with all dates and alerts 7 days and 1 day before.
-  The next maintenance date is the last maintenance date plus the interval from Settings (12 months by default).
+  The next maintenance is due at the last maintenance date plus the interval in months (12 by default), or at the
+  last maintenance odometer reading plus the interval in km (10 000 by default), whichever comes first.
+  Both intervals are set in Settings.
 - **Service/repair log ("Обслужване/Ремонт")**: a subpage under each car to record services and repairs
   (date, odometer, what was done, cost in €, workshop) with a running total. Adding a service moves the car's
   "last maintenance" date forward and updates the odometer if the reading is higher.

@@ -18,6 +18,7 @@ CREATE TABLE IF NOT EXISTS cars (
     license_plate          TEXT,
     odometer               INTEGER,
     last_maintenance       TEXT,
+    last_maintenance_odometer INTEGER,
     insurance_valid_until  TEXT,
     has_vignette           INTEGER NOT NULL DEFAULT 0,
     vignette_valid_until   TEXT,
@@ -47,6 +48,7 @@ CREATE TABLE IF NOT EXISTS settings (
 DEFAULT_SETTINGS = {
     "theme": "light",                    # light | dark
     "maintenance_interval_months": "12", # used to compute the next maintenance date
+    "maintenance_interval_km": "10000",  # ...and the odometer reading it is due at
 }
 
 CAR_COLUMNS = [
@@ -57,6 +59,7 @@ CAR_COLUMNS = [
     "license_plate",
     "odometer",
     "last_maintenance",
+    "last_maintenance_odometer",
     "insurance_valid_until",
     "has_vignette",
     "vignette_valid_until",
@@ -74,6 +77,8 @@ def init_db() -> None:
         existing = {row["name"] for row in conn.execute("PRAGMA table_info(cars)")}
         if "photo" not in existing:
             conn.execute("ALTER TABLE cars ADD COLUMN photo TEXT")
+        if "last_maintenance_odometer" not in existing:
+            conn.execute("ALTER TABLE cars ADD COLUMN last_maintenance_odometer INTEGER")
         for key, value in DEFAULT_SETTINGS.items():
             conn.execute("INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)", (key, value))
 
