@@ -1,4 +1,13 @@
-# Glovebox (car maintenance)
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="app/static/logo-dark.svg">
+    <img src="app/static/logo.svg" alt="Glovebox" width="360">
+  </picture>
+</p>
+
+<p align="center">A self-hosted app for car maintenance, repairs, insurance and vignettes.</p>
+
+# Glovebox
 
 A small self-hosted web app for keeping track of your cars: odometer, last maintenance,
 insurance and vignette expiry, with one-click reminders for Google Calendar and Apple/iOS Calendar.
