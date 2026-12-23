@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Редактирай · {{ car.name }}{% endblock %}
+{% block content %}
+<h1>Редактирай автомобила</h1>
+<p class="muted">Променете името, марката, модела, регистрационния номер или снимката. Историята и датите остават същите.</p>
+
+<form method="post" action="/cars/{{ car.id }}/edit" class="card form" enctype="multipart/form-data">
+  <label>
+    <span>Име на автомобила <em class="req">*</em></span>
+    <input name="name" value="{{ form.name or '' }}" required maxlength="100" autofocus>
+    {% if errors.name %}<small class="error">{{ errors.name }}</small>{% endif %}
+  </label>
+  <div class="grid-2">
+    <label><span>Марка</span><input name="make" value="{{ form.make or '' }}" maxlength="60" placeholder="напр. Toyota"></label>
+    <label><span>Модел</span><input name="model" value="{{ form.model or '' }}" maxlength="60" placeholder="напр. Corolla"></label>
+  </div>
+  <label>
+    <span>Регистрационен номер</span>
+    <input name="license_plate" value="{{ form.license_plate or '' }}" maxlength="20" placeholder="напр. СА 1234 АВ">
+  </label>
+  <div class="field">
+    <span>Снимка</span>
+    <div class="photo-form">
+      {% if car.photo %}<img src="/photos/{{ car.photo }}" alt="" class="edit-thumb">{% endif %}
+      <label class="btn file-btn"><input name="photo" type="file" accept="image/*"><span>{{ 'Смени снимката' if car.photo else 'Избери снимка' }}</span></label>
+      <span class="file-name muted">Няма избран файл</span>
+    </div>
+    {% if errors.photo %}<small class="error">{{ errors.photo }}</small>{% endif %}
+  </div>
+  <div class="actions">
+    <button type="submit" class="btn btn-primary">Запази</button>
+    <a href="/cars/{{ car.id }}" class="btn">Отказ</a>
+  </div>
+</form>
+{% endblock %}
