@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}Поддръжка на автомобили{% endblock %} · Поддръжка на автомобили</title>
+  <title>{% block title %}Car Maintenance{% endblock %} · Car Maintenance</title>
   <meta name="theme-color" content="{{ '#14161a' if settings.theme == 'dark' else '#2563eb' }}">
   <meta name="htmx-config" content='{"responseHandling":[{"code":"204","swap":false},{"code":"[23]..","swap":true},{"code":"422","swap":true},{"code":"[45]..","swap":false,"error":true}]}'>
   <link rel="manifest" href="/manifest.webmanifest">
@@ -23,11 +23,11 @@
     <aside class="sidebar">
       <div class="brand">
         <img src="/static/icon.svg" alt="" width="28" height="28">
-        <span>Поддръжка на автомобили</span>
+        <span>Car Maintenance</span>
       </div>
       <a href="/cars/new" class="btn btn-primary add-car {% if active == 'add' %}active{% endif %}">+ Добави автомобил</a>
       <nav>
-        <a href="/fleet" class="nav-item {% if active == 'fleet' %}active{% endif %}">Моят автопарк</a>
+        <a href="/fleet" class="nav-item {% if active == 'fleet' %}active{% endif %}">Автопарк</a>
         <div class="subnav">
           {% for c in cars %}
           <a href="/cars/{{ c.id }}" class="nav-sub {% if active == 'car-' ~ c.id %}active{% endif %}">{{ c.name }}</a>

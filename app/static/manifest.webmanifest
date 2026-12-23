@@ -1,6 +1,6 @@
 {
-  "name": "Поддръжка на автомобили",
-  "short_name": "Коли",
+  "name": "Car Maintenance",
+  "short_name": "Car Maintenance",
   "description": "Следете обслужването, ремонтите, застраховката и винетката на автомобилите си.",
   "lang": "bg",
   "start_url": "/fleet",
