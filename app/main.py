@@ -245,10 +245,10 @@ def show_car(request: Request, car_id: int, saved: int = 0, created: int = 0):
 def update_car(
     request: Request,
     car_id: int,
-    name: str = Form(""),
-    make: str = Form(""),
-    model: str = Form(""),
-    license_plate: str = Form(""),
+    name: str | None = Form(None),
+    make: str | None = Form(None),
+    model: str | None = Form(None),
+    license_plate: str | None = Form(None),
     odometer: str = Form(""),
     last_maintenance: str = Form(""),
     last_maintenance_odometer: str = Form(""),
@@ -260,11 +260,12 @@ def update_car(
     errors: dict[str, str] = {}
     vignette = has_vignette == "yes"
 
+    # The name/make/model/plate live on the edit page; keep them when this form doesn't send them.
     fields = {
-        "name": clean(name),
-        "make": clean(make),
-        "model": clean(model),
-        "license_plate": clean(license_plate),
+        "name": clean(name) if name is not None else car["name"],
+        "make": clean(make) if make is not None else car["make"],
+        "model": clean(model) if model is not None else car["model"],
+        "license_plate": clean(license_plate) if license_plate is not None else car["license_plate"],
         "has_vignette": 1 if vignette else 0,
     }
 
@@ -330,6 +331,41 @@ def get_photo(name: str):
     # File names change on every upload, so they can be cached forever.
     return FileResponse(path, media_type="image/jpeg",
                         headers={"Cache-Control": "public, max-age=31536000, immutable"})
+
+
+@app.get("/cars/{car_id}/edit")
+def edit_car_page(request: Request, car_id: int):
+    car = get_car_or_404(car_id)
+    return render(request, "edit_car.html", active=f"car-{car_id}", car=car, form=car, errors={})
+
+
+@app.post("/cars/{car_id}/edit")
+def edit_car(
+    request: Request, car_id: int,
+    name: str = Form(""), make: str = Form(""), model: str = Form(""), license_plate: str = Form(""),
+    photo: UploadFile | None = File(None),
+):
+    car = get_car_or_404(car_id)
+    form = {"name": name, "make": make, "model": model, "license_plate": license_plate}
+    errors: dict[str, str] = {}
+    if not clean(name):
+        errors["name"] = "Името на автомобила е задължително."
+    data = read_upload(photo)
+    new_photo = None
+    if data and not errors:
+        try:
+            new_photo = save_photo(car_id, data)
+        except PhotoError as exc:
+            errors["photo"] = str(exc)
+    if errors:
+        return render(request, "edit_car.html", active=f"car-{car_id}", car=car, form=form, errors=errors,
+                      status_code=422)
+    db.update_car(car_id, name=clean(name), make=clean(make), model=clean(model),
+                  license_plate=clean(license_plate))
+    if new_photo:
+        db.update_car(car_id, photo=new_photo)
+        delete_photo(car.get("photo"))
+    return RedirectResponse(f"/cars/{car_id}?saved=1", status_code=303)
 
 
 @app.post("/cars/{car_id}/delete")

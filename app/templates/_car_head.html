@@ -4,13 +4,14 @@
   {% else %}
   <div class="car-photo car-photo-empty" aria-hidden="true"><img src="/static/favicon.svg" alt=""></div>
   {% endif %}
-  <div>
+  <div class="page-head-main">
     <h1>{{ car.name }}</h1>
     <p class="muted">
       {{ [car.make, car.model] | select | join(' ') or 'Без марка и модел' }}
       {% if car.license_plate %}<span class="plate">{{ car.license_plate }}</span>{% endif %}
     </p>
   </div>
+  <a href="/cars/{{ car.id }}/edit" class="btn btn-danger edit-car-btn">✎ Редактирай</a>
 </div>
 <nav class="tabs">
   <a href="/cars/{{ car.id }}" class="{% if active == 'car-' ~ car.id %}active{% endif %}">Общ преглед</a>

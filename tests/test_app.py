@@ -369,3 +369,25 @@ def test_theme_switch_saves_immediately(client):
     assert 'data-theme="dark"' in page
     assert 'name="theme" value="dark" checked' in page
     assert client.post("/settings/theme", data={"theme": "pink"}).status_code == 400
+
+
+def test_edit_car_details_keeps_dates_and_history(client):
+    from app import db
+    car_id = add_car(client)
+    client.post(f"/cars/{car_id}", data={"odometer": "100000", "insurance_valid_until": "10-01-2027",
+                                         "has_vignette": "no"})
+    client.post(f"/cars/{car_id}/service", data={"kind": "service", "date": "10-06-2026", "description": "x"})
+    assert db.get_car(car_id)["name"] == "Family car"  # main form no longer sends the name
+
+    assert 'href="/cars/%d/edit"' % car_id in client.get(f"/cars/{car_id}").text
+    r = client.post(f"/cars/{car_id}/edit", data={"name": "Семейна", "make": "Toyota", "model": "Yaris",
+                                                  "license_plate": "СВ 9999 ВВ"},
+                    files={"photo": ("p.png", make_image(size=(300, 200)), "image/png")}, follow_redirects=False)
+    assert r.status_code == 303
+    car = db.get_car(car_id)
+    assert (car["name"], car["model"], car["license_plate"]) == ("Семейна", "Yaris", "СВ 9999 ВВ")
+    assert car["photo"] and car["insurance_valid_until"] == "2027-01-10" and car["odometer"] == 100000
+    assert len(db.list_records(car_id)) == 1
+
+    r = client.post(f"/cars/{car_id}/edit", data={"name": " "})
+    assert r.status_code == 422 and "задължително" in r.text

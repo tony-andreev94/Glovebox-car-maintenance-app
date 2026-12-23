@@ -77,19 +77,6 @@
     </label>
   </div>
 
-  <details class="car-details" {% if errors.name %}open{% endif %}>
-    <summary>Редактирай данните на автомобила</summary>
-    <label>
-      <span>Име на автомобила <em class="req">*</em></span>
-      <input name="name" value="{{ car.name or '' }}" required maxlength="100">
-      {% if errors.name %}<small class="error">{{ errors.name }}</small>{% endif %}
-    </label>
-    <div class="grid-3">
-      <label><span>Марка</span><input name="make" value="{{ car.make or '' }}" maxlength="60"></label>
-      <label><span>Модел</span><input name="model" value="{{ car.model or '' }}" maxlength="60"></label>
-      <label><span>Рег. номер</span><input name="license_plate" value="{{ car.license_plate or '' }}" maxlength="20"></label>
-    </div>
-  </details>
 
   <div class="actions">
     <button type="submit" class="btn btn-primary">Запази</button>

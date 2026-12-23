@@ -245,3 +245,6 @@ input[inputmode="decimal"] { font: inherit; }
 select { font: inherit; padding: .5rem .6rem; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); color: var(--text); width: 100%; }
 .import-btn { margin-left: .5rem; vertical-align: middle; }
 .problems { margin: 0 0 1rem; padding-left: 1.2rem; color: var(--soon-fg); font-size: .9rem; }
+.page-head-main { flex: 1; min-width: 0; }
+.edit-car-btn { align-self: flex-start; white-space: nowrap; }
+.edit-thumb { width: 64px; height: 64px; object-fit: cover; border-radius: 8px; border: 1px solid var(--border); }
