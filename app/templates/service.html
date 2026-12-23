@@ -52,7 +52,7 @@
 <section class="card">
   <div class="history-head">
     <h2>История</h2>
-    {% if records %}<span class="muted">{{ records | length }} {{ 'запис' if records | length == 1 else 'записа' }} · общо {{ total | money }}</span>{% endif %}
+    {% if records %}<span class="muted">{{ records | length }} {{ 'запис' if records | length == 1 else 'записа' }} · общо за всички години {{ total | money }}</span>{% endif %}
   </div>
   {% if not records %}
     <p class="muted">Все още няма записи за обслужване или ремонт.</p>
@@ -62,11 +62,17 @@
       <thead>
         <tr><th>Дата</th><th>Вид</th><th>Километраж</th><th>Какво е направено</th><th>Сервиз</th><th class="num">Цена</th><th></th></tr>
       </thead>
-      <tbody>
-        {% for r in records %}
+      {% for y in years %}
+      <tbody class="year-group">
+        <tr class="year-row">
+          <th colspan="5" scope="rowgroup">{{ y.year }} <span class="muted">· {{ y.records | length }} {{ 'запис' if y.records | length == 1 else 'записа' }}</span></th>
+          <th class="num nowrap">{{ y.total | money }}</th>
+          <th></th>
+        </tr>
+        {% for r in y.records %}
         <tr {% if editing and editing.id == r.id %}class="is-editing"{% endif %}>
           <td class="nowrap">{{ r.date | fdate }}</td>
-          <td><span class="pill {{ 'ok' if r.kind == 'service' else 'soon' }}">{{ RECORD_KINDS[r.kind] }}</span></td>
+          <td><span class="pill {{ 'ok' if r.kind == 'service' else 'expired' }}">{{ RECORD_KINDS[r.kind] }}</span></td>
           <td class="nowrap">{{ r.odometer | km }}</td>
           <td class="desc">{{ r.description }}</td>
           <td>{{ r.workshop or '—' }}</td>
@@ -80,6 +86,7 @@
         </tr>
         {% endfor %}
       </tbody>
+      {% endfor %}
     </table>
   </div>
   {% endif %}

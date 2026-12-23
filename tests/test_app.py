@@ -281,3 +281,14 @@ def test_service_record_sets_last_maintenance_km(client):
                                                   "description": "Гума"})
     car = db.get_car(car_id)
     assert car["last_maintenance_odometer"] == 110000 and car["odometer"] == 112000
+
+
+def test_service_history_grouped_by_year(client):
+    car_id = add_car(client)
+    for d, kind, cost in (("10-02-2025", "service", "100"), ("10-06-2026", "service", "120,50"),
+                          ("01-08-2026", "repair", "200")):
+        client.post(f"/cars/{car_id}/service", data={"kind": kind, "date": d, "description": "x", "cost": cost})
+    page = client.get(f"/cars/{car_id}/service").text
+    assert page.index(">2026 <") < page.index(">2025 <")  # newest year first
+    assert "320,50 €" in page and "100,00 €" in page and "420,50 €" in page
+    assert 'class="pill expired">Ремонт' in page

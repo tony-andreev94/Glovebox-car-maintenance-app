@@ -467,13 +467,20 @@ def sync_car_from_record(car: dict, fields: dict) -> None:
 
 def service_page(request: Request, car: dict, form: dict | None = None, errors: dict | None = None,
                  editing: dict | None = None, saved: bool = False, status_code: int = 200):
-    records = db.list_records(car["id"])
+    records = db.list_records(car["id"])  # newest first
     total = sum(r["cost"] or 0 for r in records)
+    years: list[dict] = []
+    for r in records:
+        year = r["date"][:4]
+        if not years or years[-1]["year"] != year:
+            years.append({"year": year, "records": [], "total": 0.0})
+        years[-1]["records"].append(r)
+        years[-1]["total"] += r["cost"] or 0
     default_form = {"kind": "service", "date": show_date(date.today()), "odometer": "", "description": "",
                     "cost": "", "workshop": ""}
     return render(
         request, "service.html", status_code=status_code,
-        active=f"service-{car['id']}", car=car, records=records, total=total,
+        active=f"service-{car['id']}", car=car, records=records, years=years, total=total,
         form=form or default_form, errors=errors or {}, editing=editing, saved=saved,
     )
 
