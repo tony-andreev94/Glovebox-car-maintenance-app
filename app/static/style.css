@@ -248,3 +248,9 @@ select { font: inherit; padding: .5rem .6rem; border: 1px solid var(--border); b
 .page-head-main { flex: 1; min-width: 0; }
 .edit-car-btn { align-self: flex-start; white-space: nowrap; }
 .edit-thumb { width: 64px; height: 64px; object-fit: cover; border-radius: 8px; border: 1px solid var(--border); }
+
+/* record kinds: service = blue, repair = red, other = green */
+.pill.kind-service { background: color-mix(in srgb, var(--primary) 16%, transparent); color: var(--primary); }
+.pill.kind-repair { background: var(--bad-bg); color: var(--bad-fg); }
+.pill.kind-other { background: var(--ok-bg); color: var(--ok-fg); }
+.segmented input[value="other"]:checked + span { background: #16a34a; color: #fff; }

@@ -16,7 +16,7 @@ MAX_ROWS = 5000
 
 FIELDS = {
     "date": "Дата",
-    "kind": "Вид (обслужване/ремонт)",
+    "kind": "Вид (обслужване/ремонт/друго)",
     "odometer": "Километраж",
     "description": "Какво е направено",
     "cost": "Цена",
@@ -137,6 +137,8 @@ def parse_cost(value: str) -> float | None:
 
 def parse_kind(value: str, default: str) -> str:
     v = value.lower()
+    if any(w in v for w in ("друго", "other", "разни", "misc")):
+        return "other"
     if any(w in v for w in ("ремонт", "repair", "поправ")):
         return "repair"
     if any(w in v for w in ("обслужване", "service", "сервиз", "maintenance", "масло")):

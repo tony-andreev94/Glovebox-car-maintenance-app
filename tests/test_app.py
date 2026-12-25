@@ -291,7 +291,7 @@ def test_service_history_grouped_by_year(client):
     page = client.get(f"/cars/{car_id}/service").text
     assert page.index(">2026 <") < page.index(">2025 <")  # newest year first
     assert "320,50 €" in page and "100,00 €" in page and "420,50 €" in page
-    assert 'class="pill expired">Ремонт' in page
+    assert 'class="pill kind-repair">Ремонт' in page
 
 
 def make_xlsx(rows):
@@ -397,3 +397,20 @@ def test_manifest_link_sends_credentials(client):
     # Behind a reverse proxy with a login, browsers only send the login for the manifest with this attribute.
     assert '<link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials">' in client.get("/fleet").text
     assert client.get("/manifest.webmanifest").status_code == 200
+
+
+def test_other_record_kind(client):
+    from app import db
+    car_id = add_car(client)
+    assert 'value="other"' in client.get(f"/cars/{car_id}/service").text
+    client.post(f"/cars/{car_id}/service", data={"kind": "other", "date": "10-06-2026", "odometer": "123000",
+                                                  "description": "Измиване", "cost": "20"})
+    page = client.get(f"/cars/{car_id}/service").text
+    assert 'class="pill kind-other">Друго' in page
+    car = db.get_car(car_id)
+    assert car["last_maintenance"] is None  # "Друго" is not maintenance
+    assert car["odometer"] == 123000
+    rows = list(csv.DictReader(io.StringIO(client.get("/export-service.csv").text.lstrip("\ufeff"))))
+    assert rows[0]["type"] == "other"
+    from app.importer import parse_kind
+    assert parse_kind("Друго", "service") == "other"

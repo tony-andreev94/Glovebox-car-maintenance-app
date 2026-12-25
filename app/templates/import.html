@@ -52,8 +52,7 @@
     <div class="field">
       <span>Вид, когато не е посочен</span>
       <div class="segmented" role="radiogroup" aria-label="Вид по подразбиране">
-        <label><input type="radio" name="default_kind" value="service" {% if default_kind != 'repair' %}checked{% endif %}><span>Обслужване</span></label>
-        <label><input type="radio" name="default_kind" value="repair" {% if default_kind == 'repair' %}checked{% endif %}><span>Ремонт</span></label>
+        {% for key, label in RECORD_KINDS.items() %}<label><input type="radio" name="default_kind" value="{{ key }}" {% if default_kind == key %}checked{% endif %}><span>{{ label }}</span></label>{% endfor %}
       </div>
     </div>
     <div class="field">
@@ -85,7 +84,7 @@
         {% for r in preview %}
         <tr>
           <td class="nowrap">{{ r.date | fdate }}</td>
-          <td><span class="pill {{ 'ok' if r.kind == 'service' else 'expired' }}">{{ RECORD_KINDS[r.kind] }}</span></td>
+          <td><span class="pill kind-{{ r.kind }}">{{ RECORD_KINDS[r.kind] }}</span></td>
           <td class="nowrap">{{ r.odometer | km }}</td>
           <td class="desc">{{ r.description }}</td>
           <td>{{ r.workshop or '—' }}</td>

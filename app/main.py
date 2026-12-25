@@ -87,7 +87,8 @@ templates.env.filters["fdate"] = format_date
 templates.env.filters["dval"] = date_value
 templates.env.filters["money"] = format_money
 templates.env.filters["km"] = format_km
-templates.env.globals["RECORD_KINDS"] = {"service": "Обслужване", "repair": "Ремонт"}
+RECORD_KINDS = {"service": "Обслужване", "repair": "Ремонт", "other": "Друго"}
+templates.env.globals["RECORD_KINDS"] = RECORD_KINDS
 templates.env.globals["date_status"] = date_status
 
 
@@ -466,7 +467,7 @@ def parse_record_form(kind: str, date_: str, odometer: str, description: str, co
     errors: dict[str, str] = {}
     form = {"kind": kind, "date": date_, "odometer": odometer, "description": description,
             "cost": cost, "workshop": workshop}
-    fields: dict = {"kind": kind if kind in ("service", "repair") else "service",
+    fields: dict = {"kind": kind if kind in RECORD_KINDS else "service",
                     "description": clean(description), "workshop": clean(workshop)}
 
     parsed = parse_date(clean(date_))
@@ -599,7 +600,7 @@ async def import_confirm(request: Request, car_id: int):
     for field in importer.FIELDS:
         value = form.get(f"col_{field}", "")
         mapping[field] = int(value) if str(value).isdigit() and int(value) < len(rows[0]) else None
-    default_kind = form.get("default_kind") if form.get("default_kind") in ("service", "repair") else "service"
+    default_kind = form.get("default_kind") if form.get("default_kind") in RECORD_KINDS else "service"
     currency = form.get("currency") if form.get("currency") in ("eur", "bgn") else "eur"
 
     if form.get("action") != "import":  # "Обнови прегледа": re-render with the new choices
@@ -678,7 +679,7 @@ def export_service_csv():
     writer.writerow(["car", "license_plate", "type", "date", "odometer", "description", "cost_eur", "workshop"])
     for r in db.list_all_records():
         writer.writerow([
-            r["car_name"], r["car_plate"] or "", "service" if r["kind"] == "service" else "repair",
+            r["car_name"], r["car_plate"] or "", r["kind"] if r["kind"] in RECORD_KINDS else "service",
             r["date"], "" if r["odometer"] is None else r["odometer"], r["description"],
             "" if r["cost"] is None else f"{r['cost']:.2f}", r["workshop"] or "",
         ])
