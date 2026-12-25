@@ -117,5 +117,8 @@ Dockerfile
 docker-compose.yml
 ```
 
-There is no login: run it on your home network (or behind your reverse proxy with authentication)
+**Behind a reverse proxy with a login** (e.g. an nginx access list or basic auth): the app asks the browser to
+send that login when it loads its manifest too, so "Install app" / "Add to Home Screen" works as a real app.
+
+There is no login built in: run it on your home network (or behind your reverse proxy with authentication)
 rather than exposing it directly to the internet.

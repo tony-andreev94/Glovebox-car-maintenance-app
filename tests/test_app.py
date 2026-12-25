@@ -391,3 +391,9 @@ def test_edit_car_details_keeps_dates_and_history(client):
 
     r = client.post(f"/cars/{car_id}/edit", data={"name": " "})
     assert r.status_code == 422 and "задължително" in r.text
+
+
+def test_manifest_link_sends_credentials(client):
+    # Behind a reverse proxy with a login, browsers only send the login for the manifest with this attribute.
+    assert '<link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials">' in client.get("/fleet").text
+    assert client.get("/manifest.webmanifest").status_code == 200
