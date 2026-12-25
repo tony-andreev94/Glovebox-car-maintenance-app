@@ -5,120 +5,122 @@
   </picture>
 </p>
 
-<p align="center">A self-hosted app for car maintenance, repairs, insurance and vignettes.</p>
+<p align="center">Приложение за поддръжка на автомобили, което хоствате сами: обслужване, ремонти, застраховка и винетка.</p>
 
 # Glovebox
 
-A small self-hosted web app for keeping track of your cars: odometer, last maintenance,
-insurance and vignette expiry, with one-click reminders for Google Calendar and Apple/iOS Calendar.
+Малко уеб приложение за следене на вашите автомобили: километраж, последно обслужване, валидност на
+застраховката и винетката, плюс напомняния в Google Calendar и Apple/iOS Calendar с едно натискане.
 
-Built with **Python (FastAPI)**, **SQLite**, server-rendered **Jinja** templates and **HTMX**.
-It runs as a single Docker container and keeps all data in one SQLite file in `/data`.
+Написано е на **Python (FastAPI)** със **SQLite**, **Jinja** шаблони и **HTMX**.
+Работи като един Docker контейнер и пази всички данни в един SQLite файл в `/data`.
 
-## Features
+## Възможности
 
-- **Add car**: name (required), make, model, license plate (optional).
-- **My fleet**: overview of every car with colour-coded status (green = OK, amber = within 30 days, red = expired).
-  Each car also has its own page in the sidebar.
-- **Per car**: a photo, odometer (km), last maintenance date, insurance valid until, vignette yes/no and its
-  expiry date (greyed out when there is no vignette). Dates are shown and entered as DD-MM-YYYY.
-  Photos are resized to at most 1600 px and stored in `/data/photos`.
-- **Calendar reminders**: once maintenance, insurance and vignette details are filled in, the car page offers
-  - an **"Add to Google Calendar"** link for each date (insurance, vignette, next maintenance), and
-  - an **.ics file** for Apple/iOS Calendar (also works with Outlook) with all dates and alerts 7 days and 1 day before.
-  The next maintenance is due at the last maintenance date plus the interval in months (12 by default), or at the
-  last maintenance odometer reading plus the interval in km (10 000 by default), whichever comes first.
-  Both intervals are set in Settings.
-- **Service/repair log ("Обслужване/Ремонт")**: a subpage under each car to record services and repairs
-  (date, odometer, what was done, cost in €, workshop) with a running total. Adding a service moves the car's
-  "last maintenance" date forward and updates the odometer if the reading is higher.
-- **Import from Excel/CSV**: on the Обслужване/Ремонт page, "Импорт от Excel/CSV" takes an .xlsx or .csv
-  expense sheet, guesses which column is the date, km, description, cost, workshop and type, shows a preview,
-  converts leva to euro if needed, and skips records that are already there.
-- **Settings**: light/dark theme, maintenance interval, and **Export to CSV** (cars, and the service/repair history).
-- **Language**: the interface is in Bulgarian.
-- **Installable (PWA)**: on your phone, use "Add to Home Screen" to get an app icon.
+- **Добави автомобил**: име (задължително), марка, модел, регистрационен номер (по избор).
+- **Автопарк**: преглед на всички автомобили с цветен статус (зелено = наред, жълто = до 30 дни, червено = изтекло).
+  Всеки автомобил има и своя страница в страничното меню.
+- **За всеки автомобил**: снимка, километраж, дата на последно обслужване, застраховка валидна до, винетка да/не и
+  дата на изтичане (неактивна, когато няма винетка). Датите се показват и въвеждат във формат ДД-ММ-ГГГГ.
+  Данните и снимката могат да се редактират по всяко време. Снимките се смаляват до най-много 1600 px и се пазят в `/data/photos`.
+- **Напомняния в календара**: когато са попълнени обслужването, застраховката и винетката, страницата на автомобила предлага
+  - линк **„Добави в Google Calendar“** за всяка дата (застраховка, винетка, следващо обслужване) и
+  - **.ics файл** за Apple/iOS Calendar (работи и с Outlook) с всички дати и известия 7 дни и 1 ден преди тях.
+  Следващото обслужване е на датата на последното плюс интервала в месеци (по подразбиране 12) или на километража
+  при последното обслужване плюс интервала в км (по подразбиране 10 000), което настъпи първо.
+  И двата интервала се задават в Настройки.
+- **Обслужване/Ремонт**: подстраница към всеки автомобил за записи от три вида: **Обслужване** (синьо),
+  **Ремонт** (червено) и **Друго** (зелено). Всеки запис има дата, километраж, какво е направено, цена в € и сервиз.
+  Историята е групирана по години, с обща сума за всяка година. Ново обслужване премества датата на последното
+  обслужване напред и обновява километража, ако показанието е по-високо.
+- **Импорт от Excel/CSV**: бутонът „Импорт от Excel/CSV“ приема .xlsx или .csv таблица с разходи, разпознава
+  колоните за дата, км, описание, цена, сервиз и вид, показва преглед, превръща левове в евро при нужда
+  и пропуска записите, които вече съществуват.
+- **Настройки**: светла/тъмна тема, интервали на обслужване и **експорт в CSV** (автомобили и история на обслужването).
+- **Инсталиране като приложение (PWA)**: на телефона изберете „Добави към началния екран“.
 
-## Run locally (Windows, macOS or Linux)
+## Стартиране локално (Windows, macOS или Linux)
 
-You need Python 3.11 or newer.
+Нужен е Python 3.11 или по-нов.
 
 ```powershell
-cd C:\Users\tonya\Documents\car-maintenance
+git clone https://github.com/tony-andreev94/Glovebox-car-maintenance-app.git
+cd Glovebox-car-maintenance-app
 python -m venv .venv
 .venv\Scripts\activate          # macOS/Linux: source .venv/bin/activate
 pip install -r requirements.txt
 uvicorn app.main:app --reload
 ```
 
-Open <http://localhost:8000>. Data is stored in `data\car-maintenance.db` inside the project folder
-(set the `DATA_DIR` environment variable to put it somewhere else).
+Отворете <http://localhost:8000>. Данните се пазят в `data\car-maintenance.db` в папката на проекта
+(задайте променливата `DATA_DIR`, за да ги преместите другаде).
 
-### Run the tests
+### Тестове
 
 ```powershell
 pip install -r requirements-dev.txt
 pytest
 ```
 
-## Run with Docker
+## Стартиране с Docker
 
 ```bash
 docker compose up -d --build
 ```
 
-Open <http://localhost:8000>. The database lives in `./data` on the host.
+Отворете <http://localhost:8000>. Базата данни е в `./data` на хоста.
 
-Or without Compose:
+Или без Compose:
 
 ```bash
-docker build -t car-maintenance .
-docker run -d --name car-maintenance -p 8000:8000 -v "$(pwd)/data:/data" car-maintenance
+docker build -t glovebox .
+docker run -d --name glovebox -p 8000:8000 -v "$(pwd)/data:/data" glovebox
 ```
 
 ## unRAID
 
-Once the code is on GitHub, the included workflow (`.github/workflows/docker-publish.yml`) builds the image
-and publishes it to `ghcr.io/tony-andreev94/glovebox-car-maintenance-app:latest` on every push to `main`.
+При всяко качване в `main` включеният workflow (`.github/workflows/docker-publish.yml`) изгражда образа
+и го публикува като `ghcr.io/tony-andreev94/glovebox-car-maintenance-app:latest`.
 
-In unRAID: **Docker → Add Container** and set
+В unRAID: **Docker → Add Container** и задайте
 
-| Field | Value |
+| Поле | Стойност |
 |---|---|
 | Repository | `ghcr.io/tony-andreev94/glovebox-car-maintenance-app:latest` |
 | Network type | `bridge` |
-| Port | container `8000` → host e.g. `8000` |
-| Path | container `/data` → host `/mnt/user/appdata/car-maintenance` |
-| Variable (optional) | `TZ` = `Europe/Sofia` |
+| Port | контейнер `8000` → хост, напр. `8000` |
+| Path | контейнер `/data` → хост `/mnt/user/appdata/car-maintenance` |
+| Variable (по избор) | `TZ` = `Europe/Sofia` |
 
-If the GitHub package is private, either make it public in the package settings on GitHub, or log in to
-GHCR on the unRAID server with a personal access token that has `read:packages`.
+За обновяване: в unRAID натиснете **Check for Updates** и после **Update** на контейнера.
 
-**Backups:** copy the appdata folder (`car-maintenance.db` plus the `photos` folder), or use the CSV export.
+**Резервни копия:** копирайте папката в appdata (`car-maintenance.db` и папката `photos`) или използвайте експорта в CSV.
 
-## Configuration
+## Настройки чрез променливи
 
-| Variable | Default | Purpose |
+| Променлива | По подразбиране | Предназначение |
 |---|---|---|
-| `DATA_DIR` | `./data` (Docker: `/data`) | Where the SQLite database is stored |
-| `PORT` | `8000` (Docker only) | Port the server listens on inside the container |
+| `DATA_DIR` | `./data` (Docker: `/data`) | Къде се пази базата данни SQLite |
+| `PORT` | `8000` (само Docker) | Порт, на който слуша сървърът в контейнера |
 
-## Project layout
+## Структура на проекта
 
 ```
 app/
-  main.py          routes and pages
-  db.py            SQLite storage
-  reminders.py     Google Calendar links and .ics generation
-  templates/       Jinja HTML templates
-  static/          CSS, JS, HTMX, icons, PWA manifest and service worker
-tests/             pytest tests
+  main.py          маршрути и страници
+  db.py            съхранение в SQLite
+  importer.py      импорт от Excel/CSV
+  reminders.py     линкове за Google Calendar и .ics файлове
+  templates/       Jinja HTML шаблони
+  static/          CSS, JS, HTMX, икони, PWA манифест и service worker
+tests/             pytest тестове
 Dockerfile
 docker-compose.yml
 ```
 
-**Behind a reverse proxy with a login** (e.g. an nginx access list or basic auth): the app asks the browser to
-send that login when it loads its manifest too, so "Install app" / "Add to Home Screen" works as a real app.
+**Зад reverse proxy с вход** (напр. nginx access list или basic auth): приложението кара браузъра да изпраща
+данните за вход и при зареждане на манифеста, така че „Инсталирай приложението“ / „Добави към началния екран“
+работи като истинско приложение.
 
-There is no login built in: run it on your home network (or behind your reverse proxy with authentication)
-rather than exposing it directly to the internet.
+Приложението няма собствен вход: ползвайте го в домашната мрежа (или зад reverse proxy с удостоверяване),
+вместо да го излагате директно в интернет.
